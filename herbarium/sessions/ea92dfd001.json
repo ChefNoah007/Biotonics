@@ -1,0 +1,43 @@
+{
+  "id": "ea92dfd001",
+  "created_at": "2026-11-28T09:40:28+00:00",
+  "updated_at": "2026-11-28T09:40:28+00:00",
+  "status": "open",
+  "language": "de",
+  "photos": [
+    "app85d1a1_20261128-094014_1.jpg"
+  ],
+  "latitude": 37.40107,
+  "longitude": -1.59964,
+  "observations": {
+    "growth_form": "Strauch, an Pfosten gebunden, Garten/Hausfassade",
+    "colour": "Blüten grünlich-gelb, schmal röhrig, in Büscheln",
+    "month": "November"
+  },
+  "candidates": [
+    {
+      "name": "Cestrum nocturnum",
+      "accepted_name": null,
+      "status": "active",
+      "reason": null,
+      "evidence_score": null
+    },
+    {
+      "name": "Cestrum parqui",
+      "accepted_name": null,
+      "status": "active",
+      "reason": null,
+      "evidence_score": null
+    },
+    {
+      "name": "Cestrum laevigatum",
+      "accepted_name": null,
+      "status": "active",
+      "reason": null,
+      "evidence_score": null
+    }
+  ],
+  "steps": [],
+  "result": null,
+  "result_note": null
+}

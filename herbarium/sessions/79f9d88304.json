@@ -1,0 +1,60 @@
+{
+  "id": "79f9d88304",
+  "created_at": "2026-11-28T10:02:32+00:00",
+  "updated_at": "2026-11-28T10:04:25+00:00",
+  "status": "resolved",
+  "language": "de",
+  "photos": [
+    "app0bc4d4_20261128-100214_1.jpg",
+    "app0bc4d4_20261128-100214_2.jpg"
+  ],
+  "latitude": 37.40107,
+  "longitude": -1.59964,
+  "observations": {
+    "Hochblätter": "rot-pink/koralle, 3 pro Blütenstand",
+    "Blätter": "eiförmig, zugespitzt, oberseits kahl wirkend",
+    "Wuchs": "baumförmig gezogen, Straßenbepflanzung",
+    "hairs": "Oberseite kahl, unten fast kahl"
+  },
+  "candidates": [
+    {
+      "name": "Bougainvillea × buttiana",
+      "accepted_name": null,
+      "status": "favoured",
+      "reason": null,
+      "evidence_score": null
+    },
+    {
+      "name": "Bougainvillea glabra",
+      "accepted_name": null,
+      "status": "favoured",
+      "reason": null,
+      "evidence_score": null
+    },
+    {
+      "name": "Bougainvillea spectabilis",
+      "accepted_name": null,
+      "status": "eliminated",
+      "reason": "Wie behaart sind Blattoberseite, -unterseite und junger Trieb? → Oberseite kahl, unten fast kahl (Laut de.wikipedia ist B. spectabilis beidseitig behaart mit dicht behaarter Sprossachse; B. glabra oberseits kahl, unterseits spärlich flaumig. B. × buttiana (glabra × peruviana) ebenfalls weitgehend kahl.)",
+      "evidence_score": null
+    }
+  ],
+  "steps": [
+    {
+      "asked_at": "2026-11-28T10:04:18+00:00",
+      "question": "Wie behaart sind Blattoberseite, -unterseite und junger Trieb?",
+      "trait": "hairs",
+      "answer": "Oberseite kahl, unten fast kahl",
+      "eliminated": [
+        "Bougainvillea spectabilis"
+      ],
+      "favoured": [
+        "Bougainvillea glabra",
+        "Bougainvillea × buttiana"
+      ],
+      "reasoning": "Laut de.wikipedia ist B. spectabilis beidseitig behaart mit dicht behaarter Sprossachse; B. glabra oberseits kahl, unterseits spärlich flaumig. B. × buttiana (glabra × peruviana) ebenfalls weitgehend kahl."
+    }
+  ],
+  "result": "Bougainvillea × buttiana",
+  "result_note": "Gattung sicher. B. spectabilis per Behaarung ausgeschlossen. glabra vs. × buttiana im Feld nicht sicher trennbar (Kultursorten, Hybride mit glabra als Elter); rot-korallfarbene Hochblätter + Pl@ntNet sprechen für × buttiana → Status 'probable'."
+}
