@@ -46,6 +46,7 @@ HOST_TIMEOUTS = {
     "www.biodiversitylibrary.org": 15.0,
 }
 MAX_TIMEOUT_RETRIES = 1
+CIRCUIT_OPEN_SECONDS = 120.0  # skip a host that just failed with timeouts/network errors
 
 
 def host_timeout(url: str) -> float | None:
@@ -77,6 +78,7 @@ class HttpClient:
         self.backoff_base = backoff_base
         self._inflight: dict[str, asyncio.Future[Any]] = {}
         self._semaphores: dict[str, asyncio.Semaphore] = {}
+        self._host_down_until: dict[str, float] = {}
 
     @property
     def raw(self) -> httpx.AsyncClient:
@@ -205,6 +207,9 @@ class HttpClient:
         allow_404: bool,
         timeout: float | None,
     ) -> Any:
+        host = urlsplit(url).hostname or ""
+        if self._host_down_until.get(host, 0) > time.monotonic():
+            raise ProviderUnavailable(provider, "temporarily skipped – the service timed out moments ago")
         attempt = 0
         timeouts = 0
         if timeout is None:
@@ -231,6 +236,7 @@ class HttpClient:
                     await self._sleep(attempt, None)
                     continue
                 kind = "timed out" if is_timeout else f"network error: {type(exc).__name__}"
+                self._host_down_until[host] = time.monotonic() + CIRCUIT_OPEN_SECONDS
                 raise ProviderUnavailable(provider, kind) from exc
 
             elapsed = int((time.monotonic() - started) * 1000)

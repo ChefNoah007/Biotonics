@@ -90,3 +90,14 @@ async def test_timeouts_retried_only_once():
     with pytest.raises(ProviderUnavailable, match="timed out"):
         await client(retries=3).get_json("p", "https://x.test/slow", cache_ttl=None)
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_circuit_breaker_skips_dead_host():
+    route = respx.get("https://dead.test/a").mock(side_effect=httpx.ConnectError("down"))
+    c = client(retries=0)
+    with pytest.raises(ProviderUnavailable):
+        await c.get_json("p", "https://dead.test/a", cache_ttl=None)
+    with pytest.raises(ProviderUnavailable, match="temporarily skipped"):
+        await c.get_json("p", "https://dead.test/a", cache_ttl=None)
+    assert route.call_count == 1
