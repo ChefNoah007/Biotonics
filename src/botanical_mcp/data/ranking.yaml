@@ -1,0 +1,44 @@
+# Evidence-ranking configuration.
+#
+# Provider confidence values are NOT statistically comparable between engines.
+# They are therefore never averaged. Each provider's raw score is first mapped to a
+# qualitative support level using provider-specific thresholds, and only then combined
+# with other, independent lines of evidence.
+
+# Taxon-discriminating evidence, combined as a weighted mean of the components that are available.
+weights:
+  engine_support: 0.45     # best calibrated support any source gives this taxon
+  agreement: 0.30          # calibrated support summed over responding sources (top-k only) / number of sources
+  geography: 0.25          # occurrence records near the supplied coordinates
+
+# Evidence that qualifies *how much we can trust* the result. Applied as multipliers:
+#   factor = floor + (1 - floor) * value
+modifiers:
+  taxonomy_floor: 0.7      # name resolution quality (exact accepted = 1.0, fuzzy/unresolved lower)
+  image_quality_floor: 0.6 # technical photo quality
+
+agreement_top_k: 3
+
+# Per-provider calibration: raw score -> support level.
+# support = 1.0 for scores >= strong, 0.6 for >= moderate, 0.3 for >= weak, else 0.1
+calibration:
+  plantid:      {strong: 0.80, moderate: 0.40, weak: 0.10, weight: 1.0}
+  plantnet:     {strong: 0.60, moderate: 0.25, weak: 0.05, weight: 1.0}
+  claude_visual: {strong: 0.80, moderate: 0.50, weak: 0.20, weight: 0.6}
+  default:      {strong: 0.70, moderate: 0.35, weak: 0.10, weight: 0.8}
+
+# Providers whose opinion is not an independent image-recognition engine.
+# They can support but never alone establish a "confident" verdict.
+non_independent_sources: [claude_visual]
+
+geography:
+  local_radius_km: 50
+  regional_radius_km: 250
+  well_documented_local_records: 5
+
+verdicts:
+  # 'confident' also needs >= N independent engines that rank the taxon in their top-k with at least
+  # moderate support on their own scale, and a clear margin to the runner-up.
+  confident: {min_score: 0.75, min_independent_engines: 2, min_engine_support: 0.6, min_margin: 0.15}
+  probable: {min_score: 0.55}
+  possible: {min_score: 0.35}

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "botanical": {
+      "command": "uv",
+      "args": ["run", "--directory", "/ABSOLUTE/PATH/world-botanical-intelligence-mcp", "botanical-mcp"],
+      "env": {
+        "PLANTNET_API_KEY": "your-plantnet-key",
+        "PLANT_ID_API_KEY": "",
+        "BOTANICAL_LANGUAGE": "de"
+      }
+    }
+  }
+}

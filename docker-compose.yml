@@ -1,0 +1,25 @@
+# HTTP deployment (streamable-http on port 8000). For Claude Desktop prefer the stdio setup in the README.
+services:
+  botanical-mcp:
+    build: .
+    image: world-botanical-intelligence-mcp:latest
+    environment:
+      BOTANICAL_TRANSPORT: streamable-http
+      BOTANICAL_HOST: 0.0.0.0
+      BOTANICAL_PORT: "8000"
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:8000:8000"   # bound to localhost only – put an authenticating proxy in front for remote use
+    volumes:
+      - ./herbarium:/data/herbarium
+      - ./reports:/data/reports
+      - botanical-cache:/data/.cache
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+volumes:
+  botanical-cache:

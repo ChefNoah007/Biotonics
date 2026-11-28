@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "botanical": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--env-file", "/ABSOLUTE/PATH/.env",
+               "-v", "/ABSOLUTE/PATH/herbarium:/data/herbarium",
+               "world-botanical-intelligence-mcp"]
+    }
+  }
+}

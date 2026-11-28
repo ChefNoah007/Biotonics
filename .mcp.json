@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "botanical": {
+      "command": "uv",
+      "args": ["run", "--quiet", "botanical-mcp"],
+      "env": {}
+    }
+  }
+}
