@@ -1,0 +1,97 @@
+{
+  "slug": "bougainvillea-x-buttiana-holttum",
+  "scientific_name": "Bougainvillea × buttiana",
+  "accepted_name": "Bougainvillea × buttiana Holttum & Standl.",
+  "common_names": {
+    "de": [
+      "Bougainvillea",
+      "Drillingsblume"
+    ],
+    "en": [
+      "Bougainvillea",
+      "paperflower"
+    ],
+    "es": [
+      "buganvilia"
+    ]
+  },
+  "family": "Nyctaginaceae",
+  "genus": "Bougainvillea",
+  "gbif_key": 5553651,
+  "status": "probable",
+  "native_range": "Gattung aus Südamerika; × buttiana ist eine Hybride aus B. glabra × B. peruviana (vermutlich), in Kultur weltweit in warmen Regionen.",
+  "flowering_months": [],
+  "story": {
+    "fun_facts": [
+      "Benannt nach dem Weltumsegler Louis Antoine de Bougainville; sein Botaniker Commerson beschrieb sie zuerst.",
+      "× buttiana wurde als karminrote 'Art' in Cartagena (Kolumbien) entdeckt – später als Naturhybride aus B. glabra und wohl B. peruviana erkannt.",
+      "Über 300 Sorten gehen auf nur 3 der rund 18 Arten zurück; Knospenmutationen sorgen für viel Namenschaos.",
+      "Hohe Salz- und Trockenheitstoleranz macht sie zur idealen Küstenpflanze.",
+      "Nationalblume von Grenada; in Peru heißt sie 'papelillo', in Kolumbien 'veranera'."
+    ],
+    "history": "B. spectabilis und B. glabra kamen im frühen 19. Jh. als erste nach Europa; Kew verteilte Pflanzen in britische Kolonien. B. buttiana galt zunächst als eigene Art, wurde später als Naturhybride erkannt. In den 1930ern entstanden in Ostafrika, Indien, auf den Kanaren u. a. fast spontan viele Hybriden. Schreibweise erst in den 1930ern im Index Kewensis festgelegt.",
+    "etymology": "Gattung benannt nach dem französischen Seefahrer Louis Antoine de Bougainville (1729–1811); beschrieben von Philibert Commerson, 1789 von A. L. de Jussieu veröffentlicht. „buttiana“ ehrt den Europäer, der die karminrote Pflanze in Cartagena (Kolumbien) zuerst fand (Sorte 'Mrs Butt').",
+    "uses": "Zierpflanze für Mauern, Zäune, Hecken, Hochstämmchen, Kübel und Bonsai; Vermehrung leicht über Kopfstecklinge. Die Hybride × buttiana hat zahlreiche Gartensorten hervorgebracht (z. B. 'Mrs Butt', 'Miss Manila', 'Poulton's Special').",
+    "edibility": "Nicht als essbar betrachten. Der Pflanzensaft kann laut Wikipedia schwere Hautausschläge (ähnlich Toxicodendron) verursachen – beim Schneiden Handschuhe tragen, nichts in den Mund nehmen. Für die Hybride selbst fand sich keine Toxizitätsquelle; fehlende Daten bedeuten nicht ungiftig.",
+    "ecology": "Gilt als relativ schädlingsfrei, kann aber von Schnecken und Blattläusen befallen werden; Raupen einiger Schmetterlinge (z. B. Hypercompe scribonia) fressen daran. Blüht außerhalb der Tropen in Schüben von 4–6 Wochen; braucht volle Sonne, trockenen Boden.",
+    "description": "Gattung: drei papierartige, netznervige Hochblätter (hier korallrot-pink) um je eine kleine röhrige, weißliche Blüte; wechselständige, eiförmig-zugespitzte, ganzrandige Blätter; Dornen in den Blattachseln. Abgrenzung: B. spectabilis ist beidseitig behaart mit dicht behaartem Trieb (hier ausgeschlossen: Blätter oben kahl, unten fast kahl). B. glabra (Elternart der Hybride) ist im Feld kaum sicher von × buttiana zu trennen."
+  },
+  "sightings": [
+    {
+      "id": "s1",
+      "date": "2026-11-28",
+      "place": "Matalentisco, Águilas, Murcia",
+      "country": "Spanien",
+      "latitude": 37.401,
+      "longitude": -1.6,
+      "habitat_note": "Baumförmig gezogene Straßenbepflanzung in Kiesbeet, sonnig, Küstenort",
+      "photos": [
+        "photos/2026-11-28_01.jpg",
+        "photos/2026-11-28_02.jpg"
+      ],
+      "identification": {
+        "verdict": "probable",
+        "evidence_score": 0.715,
+        "engines": [
+          "plantnet",
+          "claude_visual"
+        ],
+        "summary": "Pl@ntNet Top-1 B. × buttiana (0.66), dann glabra (0.19), spectabilis (0.07); Plant.id nicht konfiguriert. Bestimmungsschlüssel: Blätter oben kahl, unten fast kahl → B. spectabilis ausgeschlossen. glabra vs. × buttiana im Feld nicht sicher trennbar; korallrote Hochblätter sprechen für × buttiana."
+      },
+      "note": null
+    }
+  ],
+  "questions": [],
+  "notes": [],
+  "sources": [
+    {
+      "title": "Wikipedia (de): Bougainvillea",
+      "url": "https://de.wikipedia.org/wiki/Bougainvillea"
+    },
+    {
+      "title": "Wikipedia (en): Bougainvillea",
+      "url": "https://en.wikipedia.org/wiki/Bougainvillea"
+    },
+    {
+      "title": "Wikipedia (en): Bougainvillea × buttiana",
+      "url": "https://en.wikipedia.org/wiki/Bougainvillea_%C3%97_buttiana"
+    },
+    {
+      "title": "Wikipedia (de): Kahle Drillingsblume",
+      "url": "https://de.wikipedia.org/wiki/Kahle_Drillingsblume"
+    },
+    {
+      "title": "GBIF: Bougainvillea × buttiana",
+      "url": "https://www.gbif.org/species/5553651"
+    }
+  ],
+  "tags": [
+    "Kletterpflanze",
+    "Mittelmeer",
+    "Spanien",
+    "Straßenbaum",
+    "Zierpflanze"
+  ],
+  "created_at": "2026-11-28T10:07:11+00:00",
+  "updated_at": "2026-11-28T10:07:11+00:00"
+}
