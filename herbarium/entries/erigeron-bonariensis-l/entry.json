@@ -1,0 +1,91 @@
+{
+  "slug": "erigeron-bonariensis-l",
+  "scientific_name": "Erigeron bonariensis",
+  "accepted_name": "Erigeron bonariensis L.",
+  "common_names": {
+    "de": [
+      "Südamerikanisches Berufkraut",
+      "Argentinisches Berufkraut",
+      "Südamerikanischer Katzenschweif",
+      "südamerikanisches Berufkraut"
+    ],
+    "en": [
+      "Argentine Fleabane",
+      "Argentine fleabane",
+      "Argentine fleabane, Flax-leaf fleabane"
+    ]
+  },
+  "family": "Asteraceae",
+  "genus": "Erigeron",
+  "gbif_key": 3146717,
+  "status": "probable",
+  "native_range": null,
+  "flowering_months": [
+    1,
+    2,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "story": {
+    "fun_facts": [
+      "Auf iNaturalist gibt es weltweit 28.941 Beobachtungen dieser Art.",
+      "Weitere deutsche Namen: Argentinisches Berufkraut, Südamerikanischer Katzenschweif, südamerikanisches Berufkraut (GBIF/iNaturalist).",
+      "Blüht im Umkreis von 500 km vor allem in den Monaten Jan, Feb, Mai, Jun, Jul, Aug, Sep, Okt (iNaturalist).",
+      "Wird am häufigsten mit Kanadisches Berufkraut (*Erigeron canadensis*) verwechselt (iNaturalist).",
+      "Im Umkreis von 25 km um deinen Fund gibt es 9 GBIF-Nachweise."
+    ],
+    "history": null,
+    "etymology": null,
+    "uses": null,
+    "edibility": "Keine Quelle zur Giftigkeit gefunden – das heißt NICHT, dass sie ungiftig ist.\n\nAutomatische Bestimmungen können falsch sein, und es gibt giftige Doppelgänger. Nichts essen, was nur per App bestimmt wurde.",
+    "ecology": "Erigeron bonariensis is found throughout the tropics and subtropics as a pioneer plant; its precise origin is unknown, but most likely it stems from Central America or South America. It has become naturalized in many other regions, including North America, Europe and Australia.\nE. bonariensis is a rare alien in southeastern England, found along walls and in cracks in pavements and concrete driveways. It is widespread throughout Australia, where it thrives on roadsides, fallows, pastures, gardens, lawns, footpaths, parks, riparian vegetation, forest and wetland perimeters, waste dumps and disturbed grounds.",
+    "description": "Erigeron bonariensis grows up to 75 cm (29.5 in) in height and its leaves are covered with stiff hairs, including long hairs near the apex of the bracts. Its flower heads have white ray florets and yellow disc florets. It can easily be confused with Erigeron canadensis, which grows taller, and E. sumatrensis.\nIt flowers in August and continues fruiting until the first frosts. It is instantly recognisable by its blue-green foliage, very narrow, undulate stem-leaves, and purple-tipped involucral bracts. It reproduces only by seed, which are easily blown and spread by wind."
+  },
+  "sightings": [
+    {
+      "id": "s1",
+      "date": "2026-11-28",
+      "place": null,
+      "country": null,
+      "latitude": 37.352,
+      "longitude": -1.678,
+      "habitat_note": null,
+      "photos": [
+        "photos/2026-11-28_01.jpg",
+        "photos/2026-11-28_02.jpg"
+      ],
+      "identification": {
+        "verdict": "probable",
+        "evidence_score": 0.74,
+        "engines": [
+          "plantnet"
+        ],
+        "summary": "Bestimmt per App mit plantnet: probable (Evidenz-Score 0.74)."
+      },
+      "note": null
+    }
+  ],
+  "questions": [],
+  "notes": [],
+  "sources": [
+    {
+      "title": "Wikipedia: Kurz gesagt",
+      "url": "https://en.wikipedia.org/wiki/Erigeron_bonariensis"
+    },
+    {
+      "title": "iNaturalist",
+      "url": "https://www.inaturalist.org/taxa/76904"
+    },
+    {
+      "title": "GBIF",
+      "url": "https://www.gbif.org/species/3146717"
+    }
+  ],
+  "tags": [],
+  "created_at": "2026-11-28T14:23:05+00:00",
+  "updated_at": "2026-11-28T14:23:06+00:00"
+}
