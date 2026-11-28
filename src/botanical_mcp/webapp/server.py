@@ -33,6 +33,8 @@ from botanical_mcp.webapp.species_card import PARTS, SpeciesCards, facts_from_ca
 
 STATIC = Path(__file__).parent / "static"
 ORGANS = {"flower", "leaf", "fruit", "bark", "habit", "auto", "other"}
+ENGINE_DE = {"plantnet": "Pl@ntNet", "plantid": "Plant.id"}
+VERDICT_DE = {"confident": "sicher", "probable": "wahrscheinlich", "possible": "möglich", "uncertain": "unsicher"}
 logger = get_logger("app")
 
 
@@ -289,9 +291,10 @@ def create_app(state: State | None = None) -> FastAPI:
             story = story_for_herbarium(stories)
             story["fun_facts"] = facts_from_card(overview, phen, looks, dist)
             native = dist.get("native") or []
+            engine_names = ", ".join(ENGINE_DE.get(e, e) for e in engines) or "keinem Erkennungsdienst"
             summary = (
-                f"Bestimmt per App mit {', '.join(engines) or 'keiner Erkennungs-Engine'}: "
-                f"{cand['verdict']} (Evidenz-Score {cand['evidence_score']})."
+                f"Bestimmt per App mit {engine_names}: {VERDICT_DE.get(cand['verdict'], cand['verdict'])} "
+                f"(Evidenz {round(cand['evidence_score'] * 100)} %)."
             )
             if (find.get("chosen") or {}).get("by_user") and name != ident["candidates"][0]["scientific_name"]:
                 summary += f" Vom Nutzer per Vergleich gewählt (Top-Vorschlag war {ident['candidates'][0]['scientific_name']})."
@@ -330,39 +333,45 @@ def create_app(state: State | None = None) -> FastAPI:
         s.spawn(s.push(f"Neuer Fund: {name}"))
         return view(find)
 
-    @app.post("/api/finds/{find_id}/ask")
-    async def ask(find_id: str, body: AskBody, s: State = Depends(authed)) -> dict[str, Any]:
-        question = body.question.strip()
+    def check_question(s: State, text: str) -> str:
+        question = text.strip()
         if not question:
             raise HTTPException(400, "leere Frage")
         if not s.asker.enabled:
             raise HTTPException(503, "Rückfragen brauchen einen ANTHROPIC_API_KEY auf dem Server")
+        return question
+
+    async def answer(s: State, question: str, *, find: dict[str, Any], name: str, photos: list[bytes]) -> str:
+        """One Claude call with the photos and sourced card excerpts as context (shared by finds and herbarium)."""
+        loc = find.get("location") or {}
+        lat, lon = loc.get("latitude"), loc.get("longitude")
+        stories, phen = await asyncio.gather(s.cards.part("stories", name, lat, lon), s.cards.part("phenology", name, lat, lon))
+        card = {
+            "art": name,
+            "steckbrief": [
+                {"titel": x["title"], "text": x["text"][:1500], "quelle": x["source"]} for x in stories.get("sections", [])
+            ],
+            "bluete": (phen.get("flowering") or {}).get("month_names"),
+        }
+        try:
+            return await s.asker.ask(question, find=find, photos=photos, card=card)
+        except Exception as exc:
+            log_event(logger, "ask failed", error=repr(exc))
+            raise HTTPException(502, f"Claude ist gerade nicht erreichbar ({type(exc).__name__})") from exc
+
+    @app.post("/api/finds/{find_id}/ask")
+    async def ask(find_id: str, body: AskBody, s: State = Depends(authed)) -> dict[str, Any]:
+        question = check_question(s, body.question)
         async with s.lock(find_id):
             find = load_find(s, find_id)
             name, _ = current_name(find)
-            loc = find.get("location") or {}
-            lat, lon = loc.get("latitude"), loc.get("longitude")
-            stories, phen = await asyncio.gather(
-                s.cards.part("stories", name, lat, lon), s.cards.part("phenology", name, lat, lon)
-            )
-            card = {
-                "art": name,
-                "steckbrief": [
-                    {"titel": x["title"], "text": x["text"][:1500], "quelle": x["source"]} for x in stories.get("sections", [])
-                ],
-                "bluete": (phen.get("flowering") or {}).get("month_names"),
-            }
             photos = [(s.uploads / p["name"]).read_bytes() for p in find["photos"][:3] if (s.uploads / p["name"]).is_file()]
-            try:
-                answer = await s.asker.ask(question, find=find, photos=photos, card=card)
-            except Exception as exc:
-                log_event(logger, "ask failed", error=repr(exc))
-                raise HTTPException(502, f"Claude ist gerade nicht erreichbar ({type(exc).__name__})") from exc
-            find.setdefault("qa", []).append({"question": question, "answer": answer, "at": datetime.now(UTC).isoformat()})
+            reply = await answer(s, question, find=find, name=name, photos=photos)
+            find.setdefault("qa", []).append({"question": question, "answer": reply, "at": datetime.now(UTC).isoformat()})
             s.finds.save(find)
             saved = find.get("saved")
         if saved:
-            s.botanical.herbarium.add_question(saved["slug"], question, answer)
+            s.botanical.herbarium.add_question(saved["slug"], question, reply)
             s.spawn(s.push(f"Frage zu {name}"))
         return view(find)
 
@@ -417,6 +426,44 @@ def create_app(state: State | None = None) -> FastAPI:
         for x in data["sightings"]:
             x["photos"] = [f"entries/{e.slug}/{p}" for p in x["photos"]]
         return data
+
+    @app.post("/api/herbarium/{slug}/ask")
+    async def herbarium_ask(slug: str, body: AskBody, s: State = Depends(authed)) -> dict[str, Any]:
+        """'Frag Claude' on a herbarium page – same single call as for a fresh find, answer stored on the page."""
+        question = check_question(s, body.question)
+        h = s.botanical.herbarium
+        try:
+            e = h.find(slug)
+        except BotanicalError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        async with s.lock(f"herbarium:{e.slug}"):
+            last = e.sightings[-1] if e.sightings else None
+            ident = (last.identification if last else None) or {}
+            pseudo_find = {
+                "created_at": last.date if last else "",
+                "location": {"latitude": last.latitude, "longitude": last.longitude}
+                if last and last.latitude is not None and last.longitude is not None
+                else None,
+                "identification": {
+                    "verdict": e.status,
+                    "candidates": [
+                        {
+                            "scientific_name": e.scientific_name,
+                            "common_names": e.common_names.get("de", [])[:3],
+                            "verdict": e.status,
+                            "evidence_score": ident.get("evidence_score", "–"),
+                            "supporting_providers": ident.get("engines", []),
+                        }
+                    ],
+                },
+                "photos": [],
+                "qa": [{"question": q.question, "answer": q.answer} for q in e.questions],
+            }
+            photos = [p.read_bytes() for p in reversed(h.photo_paths(e))][:3]
+            reply = await answer(s, question, find=pseudo_find, name=e.scientific_name, photos=photos)
+            h.add_question(e.slug, question, reply)
+        s.spawn(s.push(f"Frage zu {e.scientific_name}"))
+        return await herbarium_entry(e.slug, s)
 
     @app.get("/api/photo")
     async def photo(path: str, s: State = Depends(authed)) -> FileResponse:

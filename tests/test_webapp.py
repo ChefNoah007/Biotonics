@@ -132,6 +132,13 @@ def test_scan_page_question_and_save(make_client):
         # later questions go straight to the herbarium page too
         client.post(f"/api/finds/{fid}/ask", headers=h, json={"question": "Blüht sie im Winter?"})
         assert len(client.get(f"/api/herbarium/{slug}", headers=h).json()["questions"]) == 2
+        # "Frag Claude" also works on the herbarium page (same single call, answer stored on the page)
+        r = client.post(f"/api/herbarium/{slug}/ask", headers=h, json={"question": "Wo wächst sie am liebsten?"})
+        assert r.status_code == 200, r.text
+        assert r.json()["questions"][-1]["question"] == "Wo wächst sie am liebsten?"
+        last = fake.requests[-1]["messages"][0]["content"]
+        assert last[0]["type"] == "image" and "Bellis perennis" in last[-1]["text"]
+        assert client.post("/api/herbarium/gibt-es-nicht/ask", headers=h, json={"question": "?"}).status_code == 404
         listed = client.get("/api/finds", headers=h).json()["finds"][0]
         assert listed["saved"] and listed["questions"] == 2 and listed["title"] == "Bellis perennis"
 
