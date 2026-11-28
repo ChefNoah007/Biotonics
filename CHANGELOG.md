@@ -3,6 +3,12 @@
 All notable changes to this project are documented here (Keep a Changelog, SemVer).
 
 ## [Unreleased]
+### Changed
+- Mobile app: a scan no longer runs a Claude agent. Identification engines and data sources build a species page
+  directly (progressively loaded sections: overview with reference photo, phenology chart, encyclopedia, distribution,
+  lookalikes). Uncertain results show candidates with reference photos and "add a leaf/flower/… photo" buttons that
+  re-identify with all photos. Claude is called once per question in the find's question field only.
+- Unsaved app photos stay outside the herbarium repository (no more leftovers in `herbarium/inbox/`).
 ### Added
 - Mobile web app (PWA): camera-first home screen, chat with answer buttons and detail-photo requests,
   herbarium browser; FastAPI backend with a server-side Claude agent (Messages API, in-process tools,

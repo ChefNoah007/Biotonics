@@ -4,16 +4,19 @@ Die App ist eine **Web-App (PWA)**: Du öffnest eine Adresse im Handy-Browser, l
 und ab dann startet sie wie eine normale App – direkt mit dem großen Kamera-Button.
 
 ```
-Handy (PWA)  ──Foto + GPS──▶  App-Server (Fly.io)  ──▶  Claude + Pl@ntNet/Plant.id + GBIF/Kew/WFO/iNaturalist/Wikipedia
-                                     │
+Handy (PWA)  ──Foto + GPS──▶  App-Server (Fly.io)  ──▶  Pl@ntNet/Plant.id + GBIF/Kew/WFO/iNaturalist/Wikipedia
+                                     │                    (Claude nur für deine Rückfragen)
                                      └──commit & push──▶  dein privates GitHub-Repo (herbarium/)
 ```
 
-- **Bestimmen:** Foto(s) machen, Organ wählen (Blüte, Blatt …), optional Notiz („Flora Incognita sagt …"), los.
-- **Rückfragen:** Ist die Bestimmung nicht sicher, stellt Claude Fragen wie im Bestimmungsbuch – mit Antwort-Buttons
-  und dem Button „📷 Foto machen", wenn ein Detailfoto hilft.
-- **Geschichten:** Fun Facts, Geschichte, Namensherkunft, Verwendung, essbar/giftig – mit Quellen.
-- **Herbarium:** Alles wird gespeichert und landet automatisch als Commit in deinem privaten Repo.
+- **Bestimmen (ohne KI):** Foto(s) machen, Organ wählen (Blüte, Blatt …), los. Die Erkennungsdienste bestimmen,
+  danach baut sich die Ergebnis-Seite abschnittsweise auf: Urteil (sicher/wahrscheinlich/möglich/unsicher),
+  Steckbrief mit Vergleichsbild, Blüh- und Fruchtkalender, Wissen aus Wikipedia, Verbreitung, Doppelgänger.
+- **Nicht sicher?** Kandidaten mit Vergleichsbildern („Das ist sie") und Buttons wie „+ Blatt" – ein weiteres
+  Foto, und die App bestimmt mit allen Fotos neu.
+- **Frag Claude:** Nur das Fragefeld nutzt KI – eine Anfrage pro Frage, mit Fotos und Steckbrief als Kontext.
+- **Herbarium:** „Ins Herbarium aufnehmen" speichert Fotos, Steckbrief-Texte (mit Quellen) und deine Fragen und
+  landet automatisch als Commit in deinem privaten Repo.
 
 ## Was du brauchst
 
@@ -51,6 +54,15 @@ fly deploy
 
 Danach ist die App unter `https://<app-name>.fly.dev` erreichbar.
 
+## Updates automatisch einspielen (einmalig einrichten)
+
+Neuer App-Code auf `main` wird von GitHub Actions getestet und automatisch auf Fly.io eingespielt
+(`.github/workflows/deploy.yml`). Neue Funde im Herbarium lösen keinen Deploy aus.
+
+1. fly.io → App → **Tokens** → **Create deploy token** (lange Laufzeit wählen) → kopieren.
+2. GitHub-Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   Name `FLY_API_TOKEN`, Wert = der Token.
+
 ## Aufs Handy
 
 - **iPhone (Safari):** Adresse öffnen → Teilen-Symbol → *Zum Home-Bildschirm*.
@@ -61,8 +73,9 @@ Danach ist die App unter `https://<app-name>.fly.dev` erreichbar.
 
 - **Fly.io:** Der Server schläft, wenn du ihn nicht nutzt, und wacht beim Öffnen in ein paar Sekunden auf.
   Für eine Person meist im Bereich von wenigen Euro pro Monat (1 GB Speicher + Laufzeit beim Benutzen).
-- **Claude:** Pro Fund mehrere Anfragen mit Fotos und Werkzeug-Ergebnissen. Standardmodell ist Claude Opus 5.5
-  (`BOTANICAL_APP_MODEL`); günstiger geht es mit `fly secrets set BOTANICAL_APP_MODEL=claude-sonnet-5-5`.
+- **Claude:** Nur wenn du im Fragefeld etwas fragst – eine Anfrage pro Frage (bis zu 3 Fotos + Steckbrief-Auszüge).
+  Standardmodell ist Claude Opus 5.5 mit niedrigem Effort (`BOTANICAL_ASK_MODEL`); günstiger geht es mit
+  `fly secrets set BOTANICAL_ASK_MODEL=claude-sonnet-5-5`. Ohne `ANTHROPIC_API_KEY` läuft die App, nur ohne Fragefeld.
   Die tatsächlichen Kosten siehst du in der Anthropic Console – setz dort ein Monatslimit.
 - **Pl@ntNet:** kostenlos (500 Bestimmungen/Tag). **Plant.id:** optional, kostenpflichtig.
 
