@@ -202,7 +202,7 @@ function renderFind() {
   wireKey(f);
   $("#doSave")?.addEventListener("click", saveFind);
   if (name) renderSpecies(f, name);
-  renderQA(f, name);
+  if (name) renderQA({ qa: f.qa, saved: !!f.saved, ask: async q => { state.find = await api(`/api/finds/${f.id}/ask`, { method: "POST", json: { question: q } }); return state.find.qa; } });
   window.scrollTo({ top: 0 });
 }
 
@@ -318,25 +318,26 @@ function bars(label, h) {
 }
 
 // ---------------------------------------------------------------- questions (the only AI part)
-function renderQA(f, name) {
-  const box = $("#qa"); if (!box || !name) return;
+// ctx: { qa: [{question, answer}], saved: bool, ask: async question => updated qa list }
+function renderQA(ctx) {
+  const box = $("#qa"); if (!box) return;
   const sugg = ["Wie sicher ist die Bestimmung?", "Ist sie giftig oder essbar?", "Was ist das Besondere an ihr?"];
   box.innerHTML = `<section class="card"><h2>💬 Frag Claude</h2>
-    ${(f.qa || []).map(q => `<div class="q">${esc(q.question)}</div><div class="a">${md(q.answer)}</div>`).join("")}
+    ${(ctx.qa || []).map(q => `<div class="q">${esc(q.question)}</div><div class="a">${md(q.answer)}</div>`).join("")}
     <div class="opts">${sugg.map(s => `<button class="secondary small" data-sugg="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <div class="row ask"><input id="question" placeholder="Eigene Frage zu dieser Pflanze…" enterkeyhint="send"><button id="askBtn" aria-label="Fragen">➤</button></div>
-    <p class="muted">Nur hier wird KI benutzt.${f.saved ? " Antworten landen auf der Herbarium-Seite." : ""}</p></section>`;
+    <p class="muted">Nur hier wird KI benutzt.${ctx.saved ? " Antworten landen auf der Herbarium-Seite." : ""}</p></section>`;
   box.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => askPrefill(b.dataset.sugg));
-  $("#askBtn").onclick = () => askNow();
-  $("#question").addEventListener("keydown", e => { if (e.key === "Enter") askNow(); });
+  const go = async () => {
+    const i = $("#question"), b = $("#askBtn"), q = i.value.trim(); if (!q) return;
+    b.disabled = true; i.disabled = true; b.textContent = "…";
+    try { ctx.qa = await ctx.ask(q); renderQA(ctx); $("#qa").scrollIntoView({ block: "end" }); }
+    catch (e) { alert(e.message); b.disabled = false; i.disabled = false; b.textContent = "➤"; }
+  };
+  $("#askBtn").onclick = go;
+  $("#question").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
 function askPrefill(text) { const i = $("#question"); if (!i) return; i.value = text; i.scrollIntoView({ behavior: "smooth", block: "center" }); i.focus(); }
-async function askNow() {
-  const i = $("#question"), b = $("#askBtn"), q = i.value.trim(); if (!q) return;
-  b.disabled = true; i.disabled = true; b.textContent = "…";
-  try { state.find = await api(`/api/finds/${state.find.id}/ask`, { method: "POST", json: { question: q } }); renderQA(state.find, currentName(state.find)); $("#qa").scrollIntoView({ block: "end" }); }
-  catch (e) { alert(e.message); b.disabled = false; i.disabled = false; b.textContent = "➤"; }
-}
 
 // ---------------------------------------------------------------- finds list
 async function renderFinds() {
@@ -363,31 +364,44 @@ async function renderHerbarium() {
   view.querySelectorAll(".plant").forEach(p => p.onclick = () => { location.hash = `plant/${encodeURIComponent(p.dataset.slug)}`; });
 }
 
+// A herbarium page uses the same building blocks as a fresh scan, plus "my finds".
 async function renderEntry(slug) {
   view.innerHTML = `<p class="muted">Lade…</p>`;
-  const e = await api(`/api/herbarium/${encodeURIComponent(slug)}`);
-  const common = (e.common_names.de || e.common_names.en || [])[0];
-  const photos = e.sightings.flatMap(s => s.photos);
-  const months = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-  const st = e.story;
-  const sec = (title, text) => text ? `<h2>${title}</h2><div>${md(text)}</div>` : "";
-  view.innerHTML = `<p><a href="#herbarium">← Herbarium</a></p>
-    <h1>${esc(common || e.accepted_name || e.scientific_name)}</h1>
-    <p><i>${esc(e.accepted_name || e.scientific_name)}</i> · ${esc(e.family || "")}</p>
-    <span class="badge">${esc({ confirmed: "✅ bestätigt", confident: "✅ sicher", probable: "🟢 wahrscheinlich", possible: "🟡 möglich", uncertain: "🟠 unsicher" }[e.status] || e.status)}</span>
-    <span class="badge">${e.sightings.length} Fund${e.sightings.length === 1 ? "" : "e"}</span>
-    ${photos.length ? `<div class="gallery">${photos.map(p => `<img src="${photoUrl(p)}" loading="lazy" alt="">`).join("")}</div>` : ""}
-    ${e.flowering_months?.length ? `<h2>🗓️ Blütezeit</h2><div class="months">${months.map((m, i) => `<span class="${e.flowering_months.includes(i + 1) ? "on" : ""}">${m}</span>`).join("")}</div>` : ""}
-    ${st.fun_facts?.length ? `<h2>🤓 Fun Facts</h2><ul>${st.fun_facts.map(f => `<li>${md(f).replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ul>` : ""}
-    ${sec("🔎 So erkennst du sie", st.description)}${sec("📜 Geschichte & Kultur", st.history)}${sec("🏷️ Name", st.etymology)}
-    ${sec("🍵 Verwendung", st.uses)}${sec("⚠️ Essbar oder giftig?", st.edibility)}${sec("🐝 Ökologie", st.ecology)}
-    ${e.native_range ? sec("🌍 Heimat", e.native_range) : ""}
-    <h2>📍 Meine Funde</h2>${e.sightings.slice().reverse().map(s => `<div class="card"><b>${esc(s.date)}</b> ${esc(s.place || "")}
+  let e;
+  try { e = await api(`/api/herbarium/${encodeURIComponent(slug)}`); } catch (err) { view.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  const name = e.scientific_name;
+  const sightings = e.sightings || [];
+  const last = sightings[sightings.length - 1] || {};
+  const ident = last.identification || {};
+  const ctx = { location: last.latitude != null ? { latitude: last.latitude, longitude: last.longitude } : null };
+  const photos = sightings.slice().reverse().flatMap(s => s.photos);
+  const common = (e.common_names?.de || e.common_names?.en || [])[0];
+  const score = typeof ident.evidence_score === "number" ? ident.evidence_score : null;
+  const engines = (ident.engines || []).map(x => `<span class="chip">${esc(ENGINE[x] || x)}</span>`).join("");
+  // Entries saved by the scan flow carry data-derived facts that the sections above already show;
+  // older entries have hand-written fun facts worth keeping.
+  const scanned = sightings.some(s => (s.identification?.summary || "").startsWith("Bestimmt per App"));
+  const facts = scanned ? [] : e.story?.fun_facts || [];
+  view.innerHTML = `
+    ${photos.length ? `<div class="strip">${photos.map(p => `<img src="${photoUrl(p)}" alt="" loading="lazy">`).join("")}</div>` : ""}
+    <div class="result card">
+      ${verdictBadge(e.status)}
+      <h1 id="title">${esc(common || name)}</h1>
+      <p class="sci"><i>${esc(name)}</i>${e.family ? ` · ${esc(e.family)}` : ""}</p>
+      ${score != null ? `<div class="meter"><span style="width:${Math.round(score * 100)}%"></span></div>
+      <p class="muted">Evidenz ${Math.round(score * 100)} % · ${engines}</p>` : engines ? `<p class="muted">${engines}</p>` : ""}
+    </div>
+    <div class="card saved row">✅ Im Herbarium <span style="margin-left:auto" class="muted">${sightings.length} Fund${sightings.length === 1 ? "" : "e"}</span></div>
+    <div id="sp"></div>
+    <section class="card"><h2>📍 Meine Funde</h2>${sightings.slice().reverse().map(s => `<div class="sighting"><b>${esc(s.date)}</b> ${esc(s.place || s.country || "")}
       ${s.latitude != null ? ` · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${s.latitude}&mlon=${s.longitude}#map=16/${s.latitude}/${s.longitude}">Karte</a>` : ""}
-      ${s.habitat_note ? `<div class="muted">${esc(s.habitat_note)}</div>` : ""}${s.note ? `<div>${md(s.note)}</div>` : ""}</div>`).join("")}
-    ${e.questions?.length ? `<h2>❓ Meine Fragen</h2>${e.questions.map(q => `<details class="card"><summary>${esc(q.question)}</summary>${md(q.answer)}</details>`).join("")}` : ""}
-    ${e.sources?.length ? `<h2>📚 Quellen</h2><ul>${e.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></li>`).join("")}</ul>` : ""}
-    <p class="muted">Automatische Bestimmungen können falsch sein. Nie allein auf Basis einer App essen.</p>`;
+      ${s.habitat_note ? `<div class="muted">${esc(s.habitat_note)}</div>` : ""}${s.note ? `<div>${md(s.note)}</div>` : ""}
+      ${s.identification?.summary ? `<div class="muted">${esc(s.identification.summary)}</div>` : ""}</div>`).join("")}</section>
+    ${facts.length ? `<section class="card"><h2>🤓 Fun Facts</h2><ul>${facts.map(f => `<li>${md(f).replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ul></section>` : ""}
+    <div id="qa"></div>`;
+  renderSpecies(ctx, name);
+  renderQA({ qa: e.questions, saved: true, ask: async q => (await api(`/api/herbarium/${encodeURIComponent(e.slug)}/ask`, { method: "POST", json: { question: q } })).questions });
+  window.scrollTo({ top: 0 });
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
