@@ -113,3 +113,6 @@ section.card h2 { margin-top: 0; }
 #qa .a { background: var(--bubble); border-radius: 12px; padding: 4px 12px; margin: 4px 0 8px; }
 #qa .a p { margin: .4rem 0; }
 .ask { flex-wrap: nowrap; } .ask input { flex: 1; } .ask button { padding: .7rem .9rem; }
+.keymini { padding: 10px 16px; }
+.keymini summary { color: var(--green); }
+.keymini[open] summary { margin-bottom: 10px; }

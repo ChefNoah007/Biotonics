@@ -1,5 +1,5 @@
 // Minimal service worker: makes the app installable and keeps the shell available offline.
-const CACHE = "herbarium-shell-v2";
+const CACHE = "herbarium-shell-v3";
 const SHELL = ["/", "/static/app.css", "/static/app.js", "/static/icon.svg", "/manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

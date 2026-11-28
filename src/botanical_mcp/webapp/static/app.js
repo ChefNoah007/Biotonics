@@ -182,7 +182,8 @@ function renderFind() {
   const f = state.find, ident = f.identification || {}, cands = ident.candidates || [];
   const name = currentName(f);
   const top = cands.find(c => c.scientific_name === name) || cands[0];
-  const sure = top && ["confident"].includes(top.verdict);
+  // only "possible"/"uncertain" warrant the big key box; "probable" is good enough with a single engine
+  const doubtful = !top || ["possible", "uncertain"].includes(top.verdict);
   const engines = (ident.engines || []).map(e => `<span class="chip ${e.status === "ok" ? "" : "off"}">${esc(ENGINE[e.provider] || e.provider)}${e.status === "ok" ? "" : " ✕"}</span>`).join("");
   view.innerHTML = `
     <div class="strip">${f.photos.map(p => `<img src="${uploadUrl(p.name)}" alt="">`).join("")}</div>
@@ -194,7 +195,7 @@ function renderFind() {
         <p class="muted">Evidenz ${Math.round(top.evidence_score * 100)} % · ${engines}</p>
       </div>` : `<div class="card"><h1>🤷 Keine Bestimmung</h1><p class="muted">${esc(ident.summary || "")}</p></div>`}
     ${ident.image_issues?.length ? `<p class="muted">⚠️ ${esc(ident.image_issues.join("; "))}</p>` : ""}
-    ${!sure || cands.length > 1 ? keyBox(f, cands, name, sure) : ""}
+    ${top && (doubtful || cands.length > 1 || (f.missing_organs || []).length) ? keyBox(f, cands, name, doubtful) : ""}
     <div id="saveBox">${saveBox(f)}</div>
     ${name ? `<div id="sp"></div>` : ""}
     <div id="qa"></div>`;
@@ -205,20 +206,19 @@ function renderFind() {
   window.scrollTo({ top: 0 });
 }
 
-function keyBox(f, cands, name, sure) {
+function keyBox(f, cands, name, doubtful) {
   const miss = f.missing_organs || [];
-  return `<div class="card key">
-    <h2>${sure ? "🔍 Andere Kandidaten" : "🗝️ Noch nicht ganz sicher"}</h2>
-    ${sure ? "" : `<p class="muted">Vergleich die Bilder mit deiner Pflanze – oder mach ein weiteres Foto, dann bestimme ich neu.</p>`}
-    <div class="cands">${cands.slice(0, 4).map(c => `<div class="cand ${c.scientific_name === name ? "sel" : ""}" data-name="${esc(c.scientific_name)}">
+  const inner = `<div class="cands">${cands.slice(0, 4).map(c => `<div class="cand ${c.scientific_name === name ? "sel" : ""}" data-name="${esc(c.scientific_name)}">
         <div class="ref" data-ref="${esc(c.scientific_name)}"><span>🌱</span></div>
         <b data-label="${esc(c.scientific_name)}">${esc(c.common_names?.[0] || c.scientific_name)}</b><i>${esc(c.scientific_name)}</i>
         <span class="muted">${(VERDICT[c.verdict] || [""])[0]} ${Math.round(c.evidence_score * 100)} %</span>
         ${c.scientific_name === name ? `<span class="chip">ausgewählt</span>` : `<button class="small" data-choose="${esc(c.scientific_name)}">Das ist sie</button>`}
       </div>`).join("")}</div>
     ${miss.length && !f.saved ? `<p><b>📷 Weiteres Foto hilft:</b></p><div class="opts">${miss.slice(0, 4).map(o => `<button class="secondary small" data-organ="${o.organ}">+ ${esc(o.label)}</button>`).join("")}</div>` : ""}
-    <p id="keyStatus" class="muted"></p>
-  </div>`;
+    <p id="keyStatus" class="muted"></p>`;
+  if (!doubtful) return `<details class="card keymini"><summary>🔍 Andere Kandidaten & Detailfoto</summary>${inner}</details>`;
+  return `<div class="card key"><h2>🗝️ Noch nicht ganz sicher</h2>
+    <p class="muted">Vergleich die Bilder mit deiner Pflanze – oder mach ein weiteres Foto, dann bestimme ich neu.</p>${inner}</div>`;
 }
 
 function wireKey(f) {
