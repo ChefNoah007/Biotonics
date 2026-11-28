@@ -35,9 +35,10 @@ herbarium as a beautiful species page with your photos and your questions.
   Darwin Core field records, Markdown reports.
 - **Personal herbarium** – photos, species pages, finds with date/place, Q&A log, statistics, milestones and
   "in bloom now" – plain files that live in git and render on GitHub.
-- **Mobile app (PWA)** – open it and you're at a big camera button: photo → multi-engine identification →
-  follow-up questions with answer buttons → stories → herbarium page, synced to your (private) GitHub repo.
-  A server-side Claude agent uses the same tools in-process. See [docs/APP.md](docs/APP.md).
+- **Mobile app (PWA)** – open it and you're at a big camera button: photo → multi-engine identification → a
+  species page built from the data sources (no AI): verdict, reference photo, flowering/fruiting chart, stories,
+  distribution, lookalikes. Not sure? Compare candidates or add a detail photo. Claude is only used when you ask a
+  question. Finds go to your herbarium, synced to your (private) GitHub repo. See [docs/APP.md](docs/APP.md).
 - **Production basics** – async/concurrent, retries with backoff, per-host timeouts & concurrency, SQLite cache,
   request de-duplication, structured logs, SSRF protection, privacy-preserving image handling, Docker, CI, and
   an offline test suite (no API keys needed).

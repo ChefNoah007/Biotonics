@@ -1,6 +1,4 @@
 import copy
-import re
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,28 +11,16 @@ from tests.conftest import make_jpeg
 
 
 class FakeClaude:
-    """Scripted stand-in for AsyncAnthropic: returns queued responses and records requests."""
+    """Stand-in for AsyncAnthropic: answers every question with a fixed text and records requests."""
 
-    def __init__(self, script):
-        self.script = list(script)
+    def __init__(self, answer="Die Zungenblüten sind weiß, die Röhrenblüten gelb."):
+        self.answer = answer
         self.requests = []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
 
     async def create(self, **kwargs):
         self.requests.append(copy.deepcopy(kwargs))
-        step = self.script.pop(0)
-        first_text = kwargs["messages"][0]["content"][-1].get("text", "")
-        names = re.findall(r"`([^`]+\.jpg)`", first_text)
-        for b in step["content"]:  # replace the PHOTO placeholder with the real uploaded file name
-            if b.get("type") == "tool_use":
-                for k in ("image_paths", "photos"):
-                    if b["input"].get(k) == ["PHOTO"]:
-                        b["input"][k] = names[:1]
-        return SimpleNamespace(content=step["content"], stop_reason=step["stop"])
-
-
-def tool_use(id_, name, input_):
-    return {"type": "tool_use", "id": id_, "name": name, "input": input_}
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.answer)], stop_reason="end_turn")
 
 
 @pytest.fixture
@@ -42,88 +28,36 @@ def make_client(tmp_path, monkeypatch, mock_apis):
     monkeypatch.delenv("HERBARIUM_GIT_URL", raising=False)
     monkeypatch.setenv("BOTANICAL_HERBARIUM_DIR", str(tmp_path / "herbarium"))
     monkeypatch.setenv("BOTANICAL_CACHE_ENABLED", "false")
+    monkeypatch.setenv("PLANTNET_API_KEY", "test-key")
 
-    def factory(script, password="geheim"):
-        fake = FakeClaude(script)
+    def factory(password="geheim", client="fake"):
+        fake = FakeClaude() if client == "fake" else None
         state = State(data_dir=tmp_path, client=fake, auth=Auth(password), git=GitSync(tmp_path / "repo", None))
         return TestClient(create_app(state)), fake, state
 
     return factory
 
 
-def wait_idle(client, headers, chat_id, timeout=10):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        d = client.get(f"/api/finds/{chat_id}", headers=headers).json()
-        if d["status"] != "working":
-            return d
-        time.sleep(0.05)
-    raise AssertionError("agent did not finish")
+def login(client):
+    return {"Authorization": "Bearer " + client.post("/api/login", json={"password": "geheim"}).json()["token"]}
 
 
 def test_login_required(make_client):
-    client, _, _ = make_client([])
+    client, _, _ = make_client()
     with client:
         assert client.get("/api/herbarium").status_code == 401
         assert client.post("/api/login", json={"password": "falsch"}).status_code == 401
-        token = client.post("/api/login", json={"password": "geheim"}).json()["token"]
-        assert client.get("/api/herbarium", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+        h = login(client)
+        assert client.get("/api/herbarium", headers=h).status_code == 200
         assert client.get("/").status_code == 200
-        assert "Content-Security-Policy" in client.get("/").headers
+        assert "inaturalist" in client.get("/").headers["Content-Security-Policy"]
         assert client.get("/manifest.webmanifest").json()["display"] == "standalone"
 
 
-def test_find_flow_with_question_and_save(make_client):
-    script = [
-        {
-            "stop": "tool_use",
-            "content": [
-                {"type": "text", "text": "Ich sehe ein Gänseblümchen."},
-                tool_use(
-                    "t1",
-                    "identify_plant",
-                    {
-                        "image_paths": ["PHOTO"],
-                        "claude_visual_assessment": [{"scientific_name": "Bellis perennis", "confidence": 0.8}],
-                    },
-                ),
-            ],
-        },
-        {
-            "stop": "tool_use",
-            "content": [
-                tool_use(
-                    "t2",
-                    "ask_user",
-                    {
-                        "question": "Stehen alle Blätter in einer Grundrosette?",
-                        "options": ["ja", "nein"],
-                        "hint": "Schau an den Stängel",
-                    },
-                )
-            ],
-        },
-        {
-            "stop": "tool_use",
-            "content": [
-                tool_use(
-                    "t3",
-                    "save_to_herbarium",
-                    {
-                        "scientific_name": "Bellis perennis",
-                        "photos": ["PHOTO"],
-                        "status": "probable",
-                        "fun_facts": ["Die Blüten schließen sich nachts."],
-                        "common_names": {"de": ["Gänseblümchen"]},
-                    },
-                )
-            ],
-        },
-        {"stop": "end_turn", "content": [{"type": "text", "text": "Gespeichert! 🌼"}]},
-    ]
-    client, fake, _ = make_client(script)
+def test_scan_page_question_and_save(make_client):
+    client, fake, state = make_client()
     with client:
-        h = {"Authorization": "Bearer " + client.post("/api/login", json={"password": "geheim"}).json()["token"]}
+        h = login(client)
         r = client.post(
             "/api/finds",
             headers=h,
@@ -131,57 +65,92 @@ def test_find_flow_with_question_and_save(make_client):
             data={"organs": "flower", "latitude": "48.15", "longitude": "11.58", "note": "am Weg"},
         )
         assert r.status_code == 200, r.text
-        chat_id = r.json()["id"]
-        photo_name = r.json()["photos"][0]
-        d = wait_idle(client, h, chat_id)
-        assert d["status"] == "waiting", d["events"]
-        assert d["pending_question"]["options"] == ["ja", "nein"]
-        kinds = [e["kind"] for e in d["events"]]
-        assert kinds[:4] == ["user", "assistant", "tool", "question"]
-        first = fake.requests[0]
-        assert first["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in first["betas"]
-        assert first["messages"][0]["content"][0]["type"] == "image"
-        assert photo_name in first["messages"][0]["content"][-1]["text"]
-        assert {t["name"] for t in first["tools"]} >= {"identify_plant", "ask_user", "save_to_herbarium"}
+        find = r.json()
+        # identification ran directly against the engines – no Claude call for a scan
+        assert fake.requests == []
+        top = find["identification"]["candidates"][0]
+        assert top["scientific_name"] == "Bellis perennis"
+        assert any(e["provider"] == "plantnet" and e["status"] == "ok" for e in find["identification"]["engines"])
+        assert {o["organ"] for o in find["missing_organs"]} >= {"leaf", "fruit"}
+        assert "flower" not in {o["organ"] for o in find["missing_organs"]}
+        fid = find["id"]
 
-        # answering the question resumes the loop with a tool_result for ask_user
-        r = client.post(f"/api/finds/{chat_id}/messages", headers=h, data={"text": "ja"})
-        assert r.status_code == 200
-        d = wait_idle(client, h, chat_id)
-        assert d["status"] == "idle"
-        resumed = fake.requests[2]["messages"][-1]["content"]
-        assert resumed[0] == {"type": "tool_result", "tool_use_id": "t2", "content": "ja"}
-        assert any(e["kind"] == "saved" for e in d["events"])
+        # species page parts come from the data sources
+        q = "name=Bellis%20perennis&lat=48.15&lon=11.58"
+        over = client.get(f"/api/species/overview?{q}", headers=h).json()
+        assert over["family"] == "Asteraceae" and "Gänseblümchen" in over["common_names"]
+        phen = client.get(f"/api/species/phenology?{q}", headers=h).json()
+        assert len(phen["flowering"]["histogram"]) == 12
+        stories = client.get(f"/api/species/stories?{q}", headers=h).json()
+        assert stories["sections"] and stories["warning"]
+        looks = client.get(f"/api/species/lookalikes?{q}", headers=h).json()
+        assert looks["lookalikes"][0]["scientific_name"] == "Leucanthemum vulgare"
+        assert client.get(f"/api/species/distribution?{q}", headers=h).status_code == 200
+        assert client.get(f"/api/species/nope?{q}", headers=h).status_code == 404
 
-        # the identify_plant tool really ran (no engines configured → still a ranked result)
-        tool_result = fake.requests[1]["messages"][-1]["content"][0]
-        assert tool_result["tool_use_id"] == "t1" and "Bellis perennis" in tool_result["content"]
+        # an extra detail photo re-runs the identification with all photos
+        r = client.post(
+            f"/api/finds/{fid}/photos",
+            headers=h,
+            files=[("photos", ("b.jpg", make_jpeg(), "image/jpeg"))],
+            data={"organs": "leaf"},
+        )
+        assert r.status_code == 200 and len(r.json()["photos"]) == 2
+        assert "leaf" not in {o["organ"] for o in r.json()["missing_organs"]}
 
-        herb = client.get("/api/herbarium", headers=h).json()
-        assert herb["stats"]["species"] == 1
-        entry = client.get("/api/herbarium/bellis-perennis", headers=h).json()
+        # the user picks a candidate; unknown names are rejected
+        assert client.post(f"/api/finds/{fid}/choose", headers=h, json={"scientific_name": "Rosa canina"}).status_code == 400
+        r = client.post(f"/api/finds/{fid}/choose", headers=h, json={"scientific_name": "Bellis perennis"})
+        assert r.json()["chosen"]["by_user"] is True
+
+        # a question is the only AI call: one request, with the photos and the sourced card
+        r = client.post(f"/api/finds/{fid}/ask", headers=h, json={"question": "Welche Farbe haben die Blüten?"})
+        assert r.status_code == 200, r.text
+        assert r.json()["qa"][0]["answer"].startswith("Die Zungenblüten")
+        assert len(fake.requests) == 1
+        req = fake.requests[0]
+        assert req["fallbacks"] == "default" and "tools" not in req
+        content = req["messages"][0]["content"]
+        assert content[0]["type"] == "image" and "Bellis perennis" in content[-1]["text"]
+
+        # saving builds the herbarium page from the data sources, keeps the Q&A and leaves the inbox clean
+        r = client.post(f"/api/finds/{fid}/save", headers=h)
+        assert r.status_code == 200, r.text
+        slug = r.json()["saved"]["slug"]
+        assert slug.startswith("bellis-perennis")
+        entry = client.get(f"/api/herbarium/{slug}", headers=h).json()
+        assert len(entry["sightings"][0]["photos"]) == 2
+        assert entry["story"]["edibility"] and "Nichts essen" in entry["story"]["edibility"]
+        assert entry["questions"][0]["question"] == "Welche Farbe haben die Blüten?"
+        assert entry["sightings"][0]["identification"]["engines"] == ["plantnet"]
+        assert not list(state.botanical.herbarium.inbox.glob("*"))
         photo = entry["sightings"][0]["photos"][0]
         assert client.get(f"/api/photo?path={photo}", headers=h).status_code == 200
         assert client.get("/api/photo?path=../../etc/passwd", headers=h).status_code == 404
-        assert client.get(f"/api/upload/{photo_name}", headers=h).status_code == 200
-        assert client.get("/api/finds", headers=h).json()["finds"][0]["title"] == "Bellis perennis"
+        assert client.get(f"/api/upload/{find['photos'][0]['name']}", headers=h).status_code == 200
+
+        # later questions go straight to the herbarium page too
+        client.post(f"/api/finds/{fid}/ask", headers=h, json={"question": "Blüht sie im Winter?"})
+        assert len(client.get(f"/api/herbarium/{slug}", headers=h).json()["questions"]) == 2
+        listed = client.get("/api/finds", headers=h).json()["finds"][0]
+        assert listed["saved"] and listed["questions"] == 2 and listed["title"] == "Bellis perennis"
 
 
 def test_rejects_non_images(make_client):
-    client, _, _ = make_client([])
+    client, _, _ = make_client()
     with client:
-        h = {"Authorization": "Bearer " + client.post("/api/login", json={"password": "geheim"}).json()["token"]}
+        h = login(client)
         r = client.post("/api/finds", headers=h, files=[("photos", ("a.jpg", b"not an image", "image/jpeg"))])
         assert r.status_code == 400
 
 
-def test_agent_error_is_visible(make_client):
-    client, _, _ = make_client([])  # empty script → create() raises IndexError
+def test_questions_need_api_key(make_client):
+    client, _, _ = make_client(client=None)
     with client:
-        h = {"Authorization": "Bearer " + client.post("/api/login", json={"password": "geheim"}).json()["token"]}
-        chat_id = client.post("/api/finds", headers=h, files=[("photos", ("a.jpg", make_jpeg(), "image/jpeg"))]).json()["id"]
-        d = wait_idle(client, h, chat_id)
-        assert d["status"] == "error" and d["events"][-1]["kind"] == "error"
+        h = login(client)
+        fid = client.post("/api/finds", headers=h, files=[("photos", ("a.jpg", make_jpeg(), "image/jpeg"))]).json()["id"]
+        assert client.post(f"/api/finds/{fid}/ask", headers=h, json={"question": "Hallo?"}).status_code == 503
+        assert client.get("/api/status", headers=h).json()["questions"] is False
 
 
 def test_auth_tokens():

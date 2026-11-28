@@ -1,7 +1,10 @@
-"""Mobile web app (PWA) backend: photo → Claude + botanical tools → herbarium (synced to GitHub).
+"""Mobile web app (PWA) backend: photo → identification engines → species page → herbarium (synced to GitHub).
+
+The scan itself uses no AI: identification engines + data sources build the page. Claude is only called when
+the user asks a question in a find's question field.
 
 Run locally:   uv run botanical-app            (http://127.0.0.1:8080)
-Environment:   ANTHROPIC_API_KEY, APP_PASSWORD, optional HERBARIUM_GIT_URL + GITHUB_TOKEN, PLANTNET_API_KEY …
+Environment:   APP_PASSWORD, PLANTNET_API_KEY, optional ANTHROPIC_API_KEY (questions), HERBARIUM_GIT_URL + GITHUB_TOKEN
 """
 
 from __future__ import annotations
@@ -9,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,27 +25,27 @@ from botanical_mcp.app import BotanicalApp
 from botanical_mcp.config import Settings
 from botanical_mcp.core.exceptions import BotanicalError
 from botanical_mcp.core.logging import configure_logging, get_logger, log_event
-from botanical_mcp.server import build_server
 from botanical_mcp.services.image_processing import IMAGE_EXTENSIONS, prepare_image
-from botanical_mcp.webapp.agent import Chat, ChatStore, PlantAgent, image_block
 from botanical_mcp.webapp.auth import Auth
+from botanical_mcp.webapp.finds import Asker, FindStore, compact_identification, missing_organs
 from botanical_mcp.webapp.gitsync import GitSync
+from botanical_mcp.webapp.species_card import PARTS, SpeciesCards, facts_from_card, story_for_herbarium
 
 STATIC = Path(__file__).parent / "static"
-ORGAN_DE = {
-    "flower": "Blüte",
-    "leaf": "Blatt",
-    "fruit": "Frucht",
-    "bark": "Rinde",
-    "habit": "ganze Pflanze",
-    "auto": "unbekannt",
-    "other": "Sonstiges",
-}
+ORGANS = {"flower", "leaf", "fruit", "bark", "habit", "auto", "other"}
 logger = get_logger("app")
 
 
 class LoginBody(BaseModel):
     password: str
+
+
+class ChooseBody(BaseModel):
+    scientific_name: str
+
+
+class AskBody(BaseModel):
+    question: str
 
 
 class State:
@@ -69,22 +72,28 @@ class State:
         self.settings = settings or Settings.from_env(project_root=data_dir)
         self.botanical = BotanicalApp(self.settings)
         self.botanical.herbarium.ensure()
-        self.mcp, _ = build_server(self.botanical)
-        self.store = ChatStore(data_dir / "chats")
+        self.cards = SpeciesCards(self.botanical)
+        self.finds = FindStore(data_dir / "finds")
         self.uploads = data_dir / "uploads"
         self.uploads.mkdir(parents=True, exist_ok=True)
-        if client is None:
+        if client is None and os.environ.get("ANTHROPIC_API_KEY"):
             import anthropic
 
             client = anthropic.AsyncAnthropic()
-        self.agent = PlantAgent(self.mcp, self.store, client, on_write=self._on_write)
+        self.asker = Asker(client)
         self.auth = auth or Auth(os.environ.get("APP_PASSWORD"))
         self.tasks: set[asyncio.Task[Any]] = set()
+        self.locks: dict[str, asyncio.Lock] = {}
 
-    async def _on_write(self, what: str) -> None:
-        pushed = await self.git.commit_and_push(f"🌿 App: {what}"[:120])
-        if pushed:
-            log_event(logger, "herbarium pushed", what=what)
+    def lock(self, find_id: str) -> asyncio.Lock:
+        return self.locks.setdefault(find_id, asyncio.Lock())
+
+    async def push(self, what: str) -> None:
+        try:
+            if await self.git.commit_and_push(f"🌿 App: {what}"[:120]):
+                log_event(logger, "herbarium pushed", what=what)
+        except Exception as exc:  # sync failures must never break the app
+            log_event(logger, "sync failed", error=str(exc))
 
     def spawn(self, coro: Any) -> None:
         task = asyncio.create_task(coro)
@@ -131,27 +140,24 @@ def create_app(state: State | None = None) -> FastAPI:
             "engines": d["identification_engines_available"],
             "language": d["language"],
             "git_sync": s.git.enabled,
-            "model": s.agent.model,
+            "questions": s.asker.enabled,
+            "model": s.asker.model if s.asker.enabled else None,
         }
 
-    # ------------------------------------------------------------------ finds (chats)
-    def _chat_view(chat: Chat, s: State, since: int = 0) -> dict[str, Any]:
-        return {
-            "id": chat.id,
-            "title": chat.data.get("title"),
-            "status": chat.data.get("status"),
-            "photos": chat.data.get("photos", []),
-            "pending_question": chat.data.get("pending_question"),
-            "events": chat.events[since:],
-            "event_count": len(chat.events),
-            "created_at": chat.data.get("created_at"),
-        }
+    # ------------------------------------------------------------------ finds (scan → result)
+    def load_find(s: State, find_id: str) -> dict[str, Any]:
+        try:
+            return s.finds.load(find_id)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(404, "unknown find") from exc
 
-    async def _store_photos(s: State, files: list[UploadFile], prefix: str) -> list[tuple[str, bytes]]:
-        saved: list[tuple[str, bytes]] = []
-        inbox = s.botanical.herbarium.inbox
-        inbox.mkdir(parents=True, exist_ok=True)
+    def view(find: dict[str, Any]) -> dict[str, Any]:
+        return {**find, "missing_organs": missing_organs(find.get("photos", []))}
+
+    async def store_photos(s: State, files: list[UploadFile], organs: str, prefix: str) -> list[dict[str, Any]]:
+        organ_list = [o.strip() for o in organs.split(",")] if organs else []
         stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        saved = []
         for i, f in enumerate(files[:5], start=1):
             data = await f.read(s.settings.max_image_bytes + 1)
             suffix = Path(f.filename or "x.jpg").suffix.lower()
@@ -168,10 +174,26 @@ def create_app(state: State | None = None) -> FastAPI:
             except BotanicalError as exc:
                 raise HTTPException(400, f"Foto {i}: {exc}") from exc
             name = f"{prefix}_{stamp}_{i}{suffix}"
-            (inbox / name).write_bytes(data)
-            (s.uploads / name).write_bytes(data)  # kept for the chat view after the photo moves into an entry
-            saved.append((name, data))
+            (s.uploads / name).write_bytes(data)
+            organ = organ_list[i - 1] if i - 1 < len(organ_list) and organ_list[i - 1] in ORGANS else "auto"
+            saved.append({"name": name, "organ": organ})
         return saved
+
+    async def identify(s: State, find: dict[str, Any]) -> None:
+        photos = find["photos"][-5:]  # the engines take up to 5 photos of one plant
+        loc = find.get("location") or {}
+        images = await s.botanical.load_images(
+            paths=[str(s.uploads / p["name"]) for p in photos], organs=[p["organ"] for p in photos]
+        )
+        result = await s.botanical.orchestrator.identify(
+            images,
+            latitude=loc.get("latitude"),
+            longitude=loc.get("longitude"),
+            language=s.settings.language,
+            max_candidates=5,
+        )
+        find["identification"] = compact_identification(result.model_dump(mode="json"))
+        find["chosen"] = None
 
     @app.post("/api/finds")
     async def new_find(
@@ -185,82 +207,177 @@ def create_app(state: State | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         if not photos:
             raise HTTPException(400, "mindestens ein Foto")
-        chat = s.store.create(photos=[], location={"latitude": latitude, "longitude": longitude, "accuracy_m": accuracy_m})
-        saved = await _store_photos(s, photos, f"app{chat.id[:6]}")
-        organ_list = [o.strip() or "auto" for o in organs.split(",")] if organs else []
-        chat.data["photos"] = [n for n, _ in saved]
-        lines = ["Neuer Fund aus der App."]
-        for i, (name, _) in enumerate(saved):
-            organ = organ_list[i] if i < len(organ_list) else "auto"
-            lines.append(f"- Foto-Datei `{name}` (Organ: {organ} / {ORGAN_DE.get(organ, organ)})")
-        if latitude is not None and longitude is not None:
-            acc = f" (±{accuracy_m:.0f} m)" if accuracy_m else ""
-            lines.append(f"Standort: {latitude:.5f}, {longitude:.5f}{acc}")
-        else:
-            lines.append("Standort: unbekannt (evtl. GPS im Foto)")
-        lines.append(f"Datum: {datetime.now(UTC).date().isoformat()}")
-        if note.strip():
-            lines.append(f"Notiz des Nutzers: {note.strip()}")
-        content = [image_block(data) for _, data in saved] + [{"type": "text", "text": "\n".join(lines)}]
-        chat.event("user", text=note.strip() or "📷 Neuer Fund", photos=chat.data["photos"])
-        chat.data["status"] = "working"
-        s.store.save(chat)
+        location = (
+            {"latitude": latitude, "longitude": longitude, "accuracy_m": accuracy_m}
+            if latitude is not None and longitude is not None
+            else None
+        )
+        find = s.finds.create(location=location, note=note.strip() or None)
+        find["photos"] = await store_photos(s, photos, organs, f"f{find['id'][:6]}")
+        await identify(s, find)
+        s.finds.save(find)
+        return view(find)
 
-        async def go() -> None:
-            async with s.agent.lock(chat.id):
-                await s.agent.user_turn(chat, content)
-
-        s.spawn(go())
-        return _chat_view(chat, s)
-
-    @app.post("/api/finds/{chat_id}/messages")
-    async def message(
-        chat_id: str,
-        text: str = Form(""),
-        photos: list[UploadFile] | None = File(None),
+    @app.post("/api/finds/{find_id}/photos")
+    async def add_photos(
+        find_id: str,
+        photos: list[UploadFile] = File(...),
         organs: str = Form(""),
         s: State = Depends(authed),
     ) -> dict[str, Any]:
-        try:
-            chat = s.store.load(chat_id)
-        except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(404, "unknown find") from exc
-        if chat.data.get("status") == "working":
-            raise HTTPException(409, "Claude arbeitet noch – kurz warten")
-        saved = await _store_photos(s, photos or [], f"app{chat.id[:6]}") if photos else []
-        organ_list = [o.strip() for o in organs.split(",")] if organs else []
-        chat.data["photos"] = chat.data.get("photos", []) + [n for n, _ in saved]
-        content: list[dict[str, Any]] = [image_block(d) for _, d in saved]
-        msg = text.strip()
-        if saved:
-            msg += "\n" + "\n".join(
-                f"Neues Foto `{n}` (Organ: {organ_list[i] if i < len(organ_list) else 'auto'})" for i, (n, _) in enumerate(saved)
-            )
-        if not msg.strip() and not content:
-            raise HTTPException(400, "leere Nachricht")
-        content.append({"type": "text", "text": msg.strip() or "(Foto)"})
-        chat.event("user", text=text.strip(), photos=[n for n, _ in saved])
-        chat.data["status"] = "working"
-        s.store.save(chat)
+        async with s.lock(find_id):
+            find = load_find(s, find_id)
+            find["photos"] += await store_photos(s, photos, organs, f"f{find_id[:6]}")
+            await identify(s, find)
+            s.finds.save(find)
+            return view(find)
 
-        async def go() -> None:
-            async with s.agent.lock(chat.id):
-                await s.agent.user_turn(chat, content, answer=msg.strip() or "(siehe Foto)")
-
-        s.spawn(go())
-        return _chat_view(chat, s)
+    @app.post("/api/finds/{find_id}/choose")
+    async def choose(find_id: str, body: ChooseBody, s: State = Depends(authed)) -> dict[str, Any]:
+        find = load_find(s, find_id)
+        cands = (find.get("identification") or {}).get("candidates", [])
+        match = next((c for c in cands if c["scientific_name"] == body.scientific_name), None)
+        if not match:
+            raise HTTPException(400, "unbekannter Kandidat")
+        find["chosen"] = {
+            "scientific_name": match["scientific_name"],
+            "common_name": (match.get("common_names") or [None])[0],
+            "verdict": match["verdict"],
+            "by_user": True,
+        }
+        s.finds.save(find)
+        return view(find)
 
     @app.get("/api/finds")
     async def finds(s: State = Depends(authed)) -> dict[str, Any]:
-        return {"finds": s.store.list()}
+        return {"finds": s.finds.list()}
 
-    @app.get("/api/finds/{chat_id}")
-    async def find(chat_id: str, since: int = 0, s: State = Depends(authed)) -> dict[str, Any]:
-        try:
-            chat = s.store.load(chat_id)
-        except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(404, "unknown find") from exc
-        return _chat_view(chat, s, since=max(0, since))
+    @app.get("/api/finds/{find_id}")
+    async def find(find_id: str, s: State = Depends(authed)) -> dict[str, Any]:
+        return view(load_find(s, find_id))
+
+    def current_name(find: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        cands = (find.get("identification") or {}).get("candidates") or []
+        if not cands:
+            raise HTTPException(400, "Keine Bestimmung vorhanden – mit einem weiteren Foto nochmal versuchen")
+        name = (find.get("chosen") or {}).get("scientific_name") or cands[0]["scientific_name"]
+        cand = next((c for c in cands if c["scientific_name"] == name), cands[0])
+        return name, cand
+
+    @app.post("/api/finds/{find_id}/save")
+    async def save(find_id: str, s: State = Depends(authed)) -> dict[str, Any]:
+        async with s.lock(find_id):
+            find = load_find(s, find_id)
+            if find.get("saved"):
+                return view(find)
+            name, cand = current_name(find)
+            loc = find.get("location") or {}
+            lat, lon = loc.get("latitude"), loc.get("longitude")
+            overview, stories, phen, dist, looks = await asyncio.gather(
+                *(s.cards.part(p, name, lat, lon) for p in ("overview", "stories", "phenology", "distribution", "lookalikes"))
+            )
+            ident = find["identification"]
+            engines = [e["provider"] for e in ident.get("engines", []) if e["status"] == "ok"]
+            sources = [
+                {"title": f"Wikipedia: {sec['title']}", "url": sec["url"]}
+                for sec in stories.get("sections", [])
+                if sec.get("url")
+            ]
+            for key, title in (("inaturalist_url", "iNaturalist"), ("gbif_url", "GBIF")):
+                if overview.get(key):
+                    sources.append({"title": title, "url": overview[key]})
+            story = story_for_herbarium(stories)
+            story["fun_facts"] = facts_from_card(overview, phen, looks, dist)
+            native = dist.get("native") or []
+            summary = (
+                f"Bestimmt per App mit {', '.join(engines) or 'keiner Erkennungs-Engine'}: "
+                f"{cand['verdict']} (Evidenz-Score {cand['evidence_score']})."
+            )
+            if (find.get("chosen") or {}).get("by_user") and name != ident["candidates"][0]["scientific_name"]:
+                summary += f" Vom Nutzer per Vergleich gewählt (Top-Vorschlag war {ident['candidates'][0]['scientific_name']})."
+            result = s.botanical.herbarium.save(
+                scientific_name=name,
+                accepted_name=overview.get("accepted_name") or cand.get("accepted_name"),
+                photos=[str(s.uploads / p["name"]) for p in find["photos"]],
+                common_names={
+                    "de": overview.get("common_names") or cand.get("common_names") or [],
+                    "en": overview.get("common_names_en") or [],
+                },
+                family=overview.get("family") or cand.get("family"),
+                genus=overview.get("genus"),
+                gbif_key=overview.get("gbif_key") or cand.get("gbif_key"),
+                status=cand["verdict"],
+                native_range=("Heimat (WCVP): " + ", ".join(native[:12])) if native else None,
+                flowering_months=((phen.get("flowering") or {}).get("months")) or None,
+                story=story,
+                found_on=(find.get("created_at") or date.today().isoformat())[:10],
+                latitude=lat,
+                longitude=lon,
+                identification={
+                    "verdict": cand["verdict"],
+                    "evidence_score": cand["evidence_score"],
+                    "engines": engines,
+                    "summary": summary,
+                },
+                note=find.get("note"),
+                sources=sources,
+                keep_photo_in_inbox=True,
+            )
+            for qa in find.get("qa", []):
+                s.botanical.herbarium.add_question(result["slug"], qa["question"], qa["answer"])
+            find["saved"] = {"slug": result["slug"], "new_species": result["new_species"], "milestone": result.get("milestone")}
+            s.finds.save(find)
+        s.spawn(s.push(f"Neuer Fund: {name}"))
+        return view(find)
+
+    @app.post("/api/finds/{find_id}/ask")
+    async def ask(find_id: str, body: AskBody, s: State = Depends(authed)) -> dict[str, Any]:
+        question = body.question.strip()
+        if not question:
+            raise HTTPException(400, "leere Frage")
+        if not s.asker.enabled:
+            raise HTTPException(503, "Rückfragen brauchen einen ANTHROPIC_API_KEY auf dem Server")
+        async with s.lock(find_id):
+            find = load_find(s, find_id)
+            name, _ = current_name(find)
+            loc = find.get("location") or {}
+            lat, lon = loc.get("latitude"), loc.get("longitude")
+            stories, phen = await asyncio.gather(
+                s.cards.part("stories", name, lat, lon), s.cards.part("phenology", name, lat, lon)
+            )
+            card = {
+                "art": name,
+                "steckbrief": [
+                    {"titel": x["title"], "text": x["text"][:1500], "quelle": x["source"]} for x in stories.get("sections", [])
+                ],
+                "bluete": (phen.get("flowering") or {}).get("month_names"),
+            }
+            photos = [(s.uploads / p["name"]).read_bytes() for p in find["photos"][:3] if (s.uploads / p["name"]).is_file()]
+            try:
+                answer = await s.asker.ask(question, find=find, photos=photos, card=card)
+            except Exception as exc:
+                log_event(logger, "ask failed", error=repr(exc))
+                raise HTTPException(502, f"Claude ist gerade nicht erreichbar ({type(exc).__name__})") from exc
+            find.setdefault("qa", []).append({"question": question, "answer": answer, "at": datetime.now(UTC).isoformat()})
+            s.finds.save(find)
+            saved = find.get("saved")
+        if saved:
+            s.botanical.herbarium.add_question(saved["slug"], question, answer)
+            s.spawn(s.push(f"Frage zu {name}"))
+        return view(find)
+
+    # ------------------------------------------------------------------ species page (no AI)
+    @app.get("/api/species/{part}")
+    async def species_part(
+        part: str,
+        name: str,
+        lat: float | None = None,
+        lon: float | None = None,
+        s: State = Depends(authed),
+    ) -> dict[str, Any]:
+        if part not in PARTS:
+            raise HTTPException(404, "unknown part")
+        return await s.cards.part(part, name, lat, lon)
 
     # ------------------------------------------------------------------ herbarium
     @app.get("/api/herbarium")
@@ -351,7 +468,8 @@ def create_app(state: State | None = None) -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+            "default-src 'self'; img-src 'self' blob: data: https://inaturalist-open-data.s3.amazonaws.com "
+            "https://static.inaturalist.org; style-src 'self' 'unsafe-inline'; script-src 'self'",
         )
         return response
 

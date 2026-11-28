@@ -1,20 +1,16 @@
 // Herbarium PWA – vanilla JS, no build step.
+// Scan → result page built from the data sources (no AI). Claude only answers questions in the question field.
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $("#view");
-const state = { token: load("token"), photos: [], location: null, chat: null, poll: null, events: [] };
+const state = { token: load("token"), photos: [], location: null, find: null, cards: {} };
 
-const TOOL_LABELS = {
-  identify_plant: "🔎 Bestimme mit allen Erkennungsdiensten", compare_identifications: "⚖️ Vergleiche Vorschläge",
-  find_similar_species: "👯 Suche Doppelgänger", get_species_profile: "📖 Lade Steckbrief",
-  get_species_phenology: "🗓️ Prüfe Blütezeit", get_plant_stories: "📜 Suche Geschichten & Fun Facts",
-  get_morphology_reference: "🔬 Vergleiche Merkmale", get_species_distribution: "🌍 Prüfe Verbreitung",
-  start_determination: "🗝️ Starte Bestimmungsschlüssel", answer_determination_question: "✍️ Notiere Antwort",
-  close_determination: "✅ Bestimmung abgeschlossen", save_to_herbarium: "💾 Speichere im Herbarium",
-  herbarium_add_question: "💾 Speichere Frage", search_local_flora: "📍 Schaue, was hier wächst",
-  lookup_place: "🗺️ Bestimme Ort", compare_species: "⚖️ Vergleiche Arten", search_species: "🔤 Suche Artnamen",
-  herbarium_add_note: "💾 Speichere Notiz", herbarium_update_entry: "💾 Aktualisiere Eintrag", get_herbarium_entry: "📚 Lese Herbarium",
-};
 const ORGANS = [["auto", "Organ?"], ["flower", "Blüte"], ["leaf", "Blatt"], ["fruit", "Frucht"], ["habit", "Ganze Pflanze"], ["bark", "Rinde/Stängel"]];
+const VERDICT = {
+  confident: ["✅", "Sicher", "ok"], probable: ["🟢", "Wahrscheinlich", "ok"],
+  possible: ["🟡", "Möglich", "warn"], uncertain: ["🟠", "Unsicher", "warn"], confirmed: ["✅", "Bestätigt", "ok"],
+};
+const ENGINE = { plantnet: "Pl@ntNet", plantid: "Plant.id", claude_visual: "Claude" };
+const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
 function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
@@ -34,11 +30,19 @@ function md(text) {
   return html + (list ? "</ul>" : "");
 }
 function photoUrl(path) { return `/api/photo?path=${encodeURIComponent(path)}&t=${encodeURIComponent(state.token || "")}`; }
-function inboxUrl(name) { return `/api/upload/${encodeURIComponent(name)}?t=${encodeURIComponent(state.token || "")}`; }
+function uploadUrl(name) { return `/api/upload/${encodeURIComponent(name)}?t=${encodeURIComponent(state.token || "")}`; }
+const IUCN = { LEAST_CONCERN: "nicht gefährdet", NEAR_THREATENED: "Vorwarnliste", VULNERABLE: "gefährdet", ENDANGERED: "stark gefährdet",
+  CRITICALLY_ENDANGERED: "vom Aussterben bedroht", EXTINCT_IN_THE_WILD: "in der Natur ausgestorben", EXTINCT: "ausgestorben", DATA_DEFICIENT: "unzureichende Daten" };
+let regionNames = null; try { regionNames = new Intl.DisplayNames(["de"], { type: "region" }); } catch {}
+function country(code) { try { return (code && code.length === 2 && regionNames?.of(code)) || code; } catch { return code; } }
+function uniq(list) { const seen = new Set(); return (list || []).filter(x => { const k = String(x).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); }
+document.addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".ref, .refbig, .look")) e.target.remove(); }, true);
+function verdictBadge(v) { const [i, l, c] = VERDICT[v] || ["❔", v, "warn"]; return `<span class="verdict ${c}">${i} ${esc(l)}</span>`; }
 
 async function api(path, opts = {}) {
   const headers = opts.headers || {};
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  if (opts.json) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) { store("token", null); state.token = null; renderLogin(); throw new Error("login"); }
   const data = await res.json().catch(() => ({}));
@@ -49,7 +53,6 @@ async function api(path, opts = {}) {
 // ---------------------------------------------------------------- navigation
 function setTab(tab) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-  stopPolling();
   if (tab === "home") renderHome();
   if (tab === "finds") renderFinds();
   if (tab === "herbarium") renderHerbarium();
@@ -60,11 +63,11 @@ function route() {
   if (!state.token) return renderLogin();
   $("#tabs").hidden = false;
   const [tab, arg] = location.hash.slice(1).split("/");
-  if (tab === "find" && arg) { markTab("finds"); return openChat(arg); }
+  if (tab === "find" && arg) { markTab("finds"); return openFind(arg); }
   if (tab === "plant" && arg) { markTab("herbarium"); return renderEntry(decodeURIComponent(arg)); }
   setTab(tab || "home");
 }
-function markTab(t) { document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t)); stopPolling(); }
+function markTab(t) { document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t)); }
 
 // ---------------------------------------------------------------- login
 function renderLogin() {
@@ -116,10 +119,10 @@ function renderHome() {
   const defaultOrgan = ["habit", "flower", "leaf", "fruit", "bark"];
   view.innerHTML = `<div class="hero">
       <h1>🌿 Was wächst da?</h1>
-      <p class="muted">${n ? "Noch ein Detailfoto? Blüte, Blatt (oben/unten), Frucht helfen sehr." : "Tippe, fotografiere – ich erzähl dir den Rest."}</p>
+      <p class="muted">${n ? "Noch ein Detailfoto? Blüte, Blatt, Frucht machen die Bestimmung sicherer." : "Tippe, fotografiere – fertig."}</p>
       <button class="shutter" id="shoot">📷<small>${n ? "+ Foto" : "Foto"}</small></button>
       <div class="thumbs" id="thumbs"></div>
-      ${n ? `<textarea id="note" rows="2" placeholder="Optional: Notiz oder z. B. „Flora Incognita sagt Wiesen-Salbei“"></textarea>
+      ${n ? `<input id="note" placeholder="Optional: Notiz zum Fund">
       <div class="row center" style="margin-top:12px">
         <button class="secondary" id="fromGallery">🖼️ Galerie</button>
         <button id="go">🔎 Bestimmen (${n} Foto${n > 1 ? "s" : ""})</button></div>`
@@ -143,93 +146,208 @@ function renderHome() {
 }
 
 async function submitFind() {
-  const btn = $("#go"); btn.disabled = true; btn.textContent = "⏳ Lade hoch…";
+  const btn = $("#go"); btn.disabled = true; btn.textContent = "🔎 Bestimme…";
   const fd = new FormData();
   state.photos.forEach((p, i) => fd.append("photos", p.blob, `foto${i + 1}.jpg`));
   fd.append("organs", state.photos.map(p => p.organ || "auto").join(","));
   if (state.location) { fd.append("latitude", state.location.latitude); fd.append("longitude", state.location.longitude); fd.append("accuracy_m", state.location.accuracy); }
   fd.append("note", $("#note")?.value || "");
   try {
-    const chat = await api("/api/finds", { method: "POST", body: fd });
-    state.photos = []; location.hash = `find/${chat.id}`;
+    const find = await api("/api/finds", { method: "POST", body: fd });
+    state.photos = []; state.find = find; location.hash = `find/${find.id}`;
   } catch (e) { btn.disabled = false; btn.textContent = "🔎 Nochmal versuchen"; alert(e.message); }
 }
 
-// ---------------------------------------------------------------- chat
-function stopPolling() { if (state.poll) { clearTimeout(state.poll); state.poll = null; } }
-
-async function openChat(id) {
-  view.innerHTML = `<div class="chat" id="chat"></div><div class="composer"><div class="row">
-      <button class="secondary" id="addPhoto" aria-label="Foto">📷</button>
-      <input id="text" placeholder="Frage oder Antwort…" enterkeyhint="send">
-      <button id="send" aria-label="Senden">➤</button></div></div>`;
-  state.chat = { id, events: [], data: null };
-  $("#send").onclick = () => send();
-  $("#text").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-  $("#addPhoto").onclick = () => pickPhoto(blob => send("", blob));
-  await refresh(true);
+// ---------------------------------------------------------------- result page
+function currentName(f) {
+  const c = f.identification?.candidates || [];
+  return f.chosen?.scientific_name || c[0]?.scientific_name;
+}
+function loc(f) { return f.location ? `&lat=${f.location.latitude}&lon=${f.location.longitude}` : ""; }
+function card(part, name, f) {
+  const key = `${part}|${name}|${loc(f)}`;
+  if (!state.cards[key]) state.cards[key] = api(`/api/species/${part}?name=${encodeURIComponent(name)}${loc(f)}`).catch(e => { delete state.cards[key]; return { error: e.message }; });
+  return state.cards[key];
 }
 
-async function refresh(first = false) {
-  const c = state.chat; if (!c) return;
+async function openFind(id) {
+  view.innerHTML = `<p class="muted">Lade…</p>`;
   try {
-    const d = await api(`/api/finds/${c.id}?since=${c.events.length}`);
-    c.data = d; c.events.push(...d.events);
-    renderChat();
-    if (d.status === "working") state.poll = setTimeout(refresh, 1500);
-  } catch (e) { if (first) view.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    const f = state.find?.id === id ? state.find : await api(`/api/finds/${id}`);
+    state.find = f; renderFind();
+  } catch (e) { view.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
 }
 
-function renderChat() {
-  const c = state.chat, box = $("#chat"); if (!box) return;
-  let html = c.data?.title ? `<h1>${esc(c.data.title)}</h1>` : "";
-  const lastQ = c.events.map(e => e.kind).lastIndexOf("question");
-  c.events.forEach((e, i) => {
-    if (e.kind === "user") html += `<div class="msg user">${(e.photos || []).map(p => `<img src="${inboxUrl(p)}" alt="">`).join("")}${e.text ? md(e.text) : ""}</div>`;
-    else if (e.kind === "assistant") html += `<div class="msg assistant">${md(e.text)}</div>`;
-    else if (e.kind === "tool") html += `<div class="tool">${esc(TOOL_LABELS[e.name] || "⚙️ " + e.name)}</div>`;
-    else if (e.kind === "question") {
-      const active = i === lastQ && c.data?.pending_question;
-      html += `<div class="msg assistant question"><div class="q">${md(e.question)}</div>
-        ${e.hint ? `<p class="muted">💡 ${esc(e.hint)}</p>` : ""}
-        ${e.request_photo ? `<p class="muted">📷 Hilfreich: ${esc(e.request_photo)}</p>` : ""}
-        ${active ? `<div class="opts">${(e.options || []).map(o => `<button data-answer="${esc(o)}">${esc(o)}</button>`).join("")}
-          ${e.request_photo ? `<button data-photo="1">📷 Foto machen</button>` : ""}</div>` : ""}</div>`;
-    } else if (e.kind === "saved") {
-      const slug = e.result?.slug;
-      html += `<div class="msg assistant saved">💾 Im Herbarium gespeichert${e.result?.milestone ? ` – ${esc(e.result.milestone)}` : ""}
-        ${slug ? `<p><a href="#plant/${encodeURIComponent(slug)}">Zur Pflanzenseite →</a></p>` : ""}</div>`;
-    } else if (e.kind === "error") html += `<div class="msg assistant error">${esc(e.text)}</div>`;
+function renderFind() {
+  const f = state.find, ident = f.identification || {}, cands = ident.candidates || [];
+  const name = currentName(f);
+  const top = cands.find(c => c.scientific_name === name) || cands[0];
+  const sure = top && ["confident"].includes(top.verdict);
+  const engines = (ident.engines || []).map(e => `<span class="chip ${e.status === "ok" ? "" : "off"}">${esc(ENGINE[e.provider] || e.provider)}${e.status === "ok" ? "" : " ✕"}</span>`).join("");
+  view.innerHTML = `
+    <div class="strip">${f.photos.map(p => `<img src="${uploadUrl(p.name)}" alt="">`).join("")}</div>
+    ${top ? `<div class="result card">
+        ${verdictBadge(top.verdict)} ${f.chosen?.by_user ? `<span class="chip">von dir gewählt</span>` : ""}
+        <h1 id="title">${esc(top.common_names?.[0] || top.scientific_name)}</h1>
+        <p class="sci"><i>${esc(top.scientific_name)}</i>${top.family ? ` · ${esc(top.family)}` : ""}</p>
+        <div class="meter"><span style="width:${Math.round(top.evidence_score * 100)}%"></span></div>
+        <p class="muted">Evidenz ${Math.round(top.evidence_score * 100)} % · ${engines}</p>
+      </div>` : `<div class="card"><h1>🤷 Keine Bestimmung</h1><p class="muted">${esc(ident.summary || "")}</p></div>`}
+    ${ident.image_issues?.length ? `<p class="muted">⚠️ ${esc(ident.image_issues.join("; "))}</p>` : ""}
+    ${!sure || cands.length > 1 ? keyBox(f, cands, name, sure) : ""}
+    <div id="saveBox">${saveBox(f)}</div>
+    ${name ? `<div id="sp"></div>` : ""}
+    <div id="qa"></div>`;
+  wireKey(f);
+  $("#doSave")?.addEventListener("click", saveFind);
+  if (name) renderSpecies(f, name);
+  renderQA(f, name);
+  window.scrollTo({ top: 0 });
+}
+
+function keyBox(f, cands, name, sure) {
+  const miss = f.missing_organs || [];
+  return `<div class="card key">
+    <h2>${sure ? "🔍 Andere Kandidaten" : "🗝️ Noch nicht ganz sicher"}</h2>
+    ${sure ? "" : `<p class="muted">Vergleich die Bilder mit deiner Pflanze – oder mach ein weiteres Foto, dann bestimme ich neu.</p>`}
+    <div class="cands">${cands.slice(0, 4).map(c => `<div class="cand ${c.scientific_name === name ? "sel" : ""}" data-name="${esc(c.scientific_name)}">
+        <div class="ref" data-ref="${esc(c.scientific_name)}"><span>🌱</span></div>
+        <b data-label="${esc(c.scientific_name)}">${esc(c.common_names?.[0] || c.scientific_name)}</b><i>${esc(c.scientific_name)}</i>
+        <span class="muted">${(VERDICT[c.verdict] || [""])[0]} ${Math.round(c.evidence_score * 100)} %</span>
+        ${c.scientific_name === name ? `<span class="chip">ausgewählt</span>` : `<button class="small" data-choose="${esc(c.scientific_name)}">Das ist sie</button>`}
+      </div>`).join("")}</div>
+    ${miss.length && !f.saved ? `<p><b>📷 Weiteres Foto hilft:</b></p><div class="opts">${miss.slice(0, 4).map(o => `<button class="secondary small" data-organ="${o.organ}">+ ${esc(o.label)}</button>`).join("")}</div>` : ""}
+    <p id="keyStatus" class="muted"></p>
+  </div>`;
+}
+
+function wireKey(f) {
+  view.querySelectorAll("[data-ref]").forEach(async el => {
+    const o = await card("overview", el.dataset.ref, f);
+    if (o.photo) el.innerHTML = `<img src="${esc(o.photo.square || o.photo.url)}" alt="" loading="lazy">`;
+    const label = el.parentElement.querySelector("[data-label]");
+    if (label && o.common_names?.[0] && label.textContent === el.dataset.ref) label.textContent = o.common_names[0];
   });
-  if (c.data?.status === "working") html += `<div class="typing">Claude denkt nach</div>`;
-  box.innerHTML = html;
-  box.querySelectorAll("[data-answer]").forEach(b => b.onclick = () => send(b.dataset.answer));
-  box.querySelectorAll("[data-photo]").forEach(b => b.onclick = () => pickPhoto(blob => send("", blob)));
-  const busy = c.data?.status === "working";
-  $("#send").disabled = busy; $("#addPhoto").disabled = busy;
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  view.querySelectorAll("[data-choose]").forEach(b => b.onclick = async () => {
+    try { state.find = await api(`/api/finds/${f.id}/choose`, { method: "POST", json: { scientific_name: b.dataset.choose } }); renderFind(); }
+    catch (e) { alert(e.message); }
+  });
+  view.querySelectorAll("[data-organ]").forEach(b => b.onclick = () => pickPhoto(async blob => {
+    $("#keyStatus").textContent = "🔎 Bestimme neu mit dem zusätzlichen Foto…";
+    view.querySelectorAll("[data-organ]").forEach(x => x.disabled = true);
+    const fd = new FormData(); fd.append("photos", blob, "detail.jpg"); fd.append("organs", b.dataset.organ);
+    try { state.find = await api(`/api/finds/${f.id}/photos`, { method: "POST", body: fd }); renderFind(); }
+    catch (e) { $("#keyStatus").textContent = "⚠️ " + e.message; view.querySelectorAll("[data-organ]").forEach(x => x.disabled = false); }
+  }));
 }
 
-async function send(text, blob) {
-  const c = state.chat; if (!c || c.data?.status === "working") return;
-  const input = $("#text"); text = text ?? input.value; if (!text.trim() && !blob) return;
-  const fd = new FormData(); fd.append("text", text);
-  if (blob) { fd.append("photos", blob, "detail.jpg"); fd.append("organs", "auto"); }
-  input.value = "";
-  try { await api(`/api/finds/${c.id}/messages`, { method: "POST", body: fd }); c.data.status = "working"; renderChat(); stopPolling(); state.poll = setTimeout(refresh, 800); }
-  catch (e) { alert(e.message); }
+function saveBox(f) {
+  if (f.saved) return `<a class="card saved row" href="#plant/${encodeURIComponent(f.saved.slug)}">✅ Im Herbarium${f.saved.milestone ? ` – ${esc(f.saved.milestone)}` : ""} <span style="margin-left:auto">Zur Seite →</span></a>`;
+  if (!currentName(f)) return "";
+  return `<button id="doSave" class="wide">💾 Ins Herbarium aufnehmen</button>`;
+}
+
+async function saveFind() {
+  const b = $("#doSave"); b.disabled = true; b.textContent = "💾 Speichere…";
+  try { state.find = await api(`/api/finds/${state.find.id}/save`, { method: "POST" }); $("#saveBox").innerHTML = saveBox(state.find); }
+  catch (e) { b.disabled = false; b.textContent = "💾 Nochmal versuchen"; alert(e.message); }
+}
+
+// ---------------------------------------------------------------- species sections (filled as each source answers)
+function section(id, title) { return `<section class="card" id="${id}"><h2>${title}</h2><div class="body"><p class="muted loading">Lade…</p></div></section>`; }
+function fill(id, html) { const el = $(`#${id} .body`); if (el) el.innerHTML = html; }
+function fail(d) { return `<p class="muted">⚠️ ${esc(d.error)}</p>`; }
+
+function renderSpecies(f, name) {
+  $("#sp").innerHTML = section("s-over", "🌿 Steckbrief") + section("s-phen", "🗓️ Blüte & Frucht") + section("s-story", "📖 Wissen")
+    + section("s-dist", "🌍 Verbreitung") + section("s-looks", "👯 Verwechslungsgefahr");
+  card("overview", name, f).then(o => {
+    if (o.error) return fill("s-over", fail(o));
+    if (o.common_names?.[0] && !f.chosen) { const t = $("#title"); if (t) t.textContent = o.common_names[0]; }
+    fill("s-over", `${o.photo ? `<figure class="refbig"><img src="${esc(o.photo.url)}" alt=""><figcaption>Vergleichsbild: ${esc(o.photo.attribution || "iNaturalist")}</figcaption></figure>` : ""}
+      <dl class="facts">
+        ${o.common_names?.length ? `<dt>Namen</dt><dd>${esc(uniq(o.common_names).join(", "))}</dd>` : ""}
+        <dt>Familie</dt><dd>${esc(o.family || "–")}${o.order ? ` <span class="muted">(${esc(o.order)})</span>` : ""}</dd>
+        ${o.observations_worldwide ? `<dt>Beobachtungen</dt><dd>${o.observations_worldwide.toLocaleString("de-DE")} weltweit (iNaturalist)</dd>` : ""}
+        ${o.iucn ? `<dt>Rote Liste</dt><dd>${esc(IUCN[o.iucn] || o.iucn)} <span class="muted">(IUCN global)</span></dd>` : ""}
+        ${o.regional_statuses?.filter(r => r.place).length ? `<dt>Regional</dt><dd>${o.regional_statuses.filter(r => r.place).map(r => `${esc(r.status)} (${esc(r.place)})`).join(", ")}</dd>` : ""}
+      </dl>
+      <p class="muted">${o.inaturalist_url ? `<a href="${esc(o.inaturalist_url)}" target="_blank" rel="noopener">iNaturalist</a> · ` : ""}${o.gbif_url ? `<a href="${esc(o.gbif_url)}" target="_blank" rel="noopener">GBIF</a>` : ""}</p>`);
+  });
+  card("phenology", name, f).then(p => {
+    if (p.error) return fill("s-phen", fail(p));
+    if (!p.flowering && !p.fruiting) return fill("s-phen", `<p class="muted">Keine Daten zur Blütezeit gefunden.</p>`);
+    fill("s-phen", `${bars("🌸 Blüte", p.flowering)}${bars("🍒 Frucht", p.fruiting)}
+      <p class="muted">${esc(p.scope)} · ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">iNaturalist</a>` : "iNaturalist"}</p>`);
+  });
+  card("stories", name, f).then(s => {
+    if (s.error) return fill("s-story", fail(s));
+    const secs = s.sections || [];
+    const tox = secs.find(x => x.category === "toxicity");
+    fill("s-story", `${secs.filter(x => x.category !== "toxicity").map((x, i) => `<details ${i === 0 ? "open" : ""}><summary>${esc(x.title)}</summary>${md(x.text)}
+        <p class="muted">Quelle: <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.source)}</a> (CC BY-SA)</p></details>`).join("") || `<p class="muted">Kein Lexikon-Artikel gefunden.</p>`}
+      <div class="warnbox"><b>⚠️ Essbar oder giftig?</b>${tox ? md(tox.text.slice(0, 900) + (tox.text.length > 900 ? "…" : "")) : `<p>${esc(s.toxicity_note)}</p>`}<p>${esc(s.warning)}</p></div>`);
+  });
+  card("distribution", name, f).then(d => {
+    if (d.error) return fill("s-dist", fail(d));
+    const max = Math.max(1, ...(d.top_countries || []).map(c => c.records || 0));
+    fill("s-dist", `${d.records_within_25km != null ? `<p>📍 <b>${d.records_within_25km.toLocaleString("de-DE")}</b> Nachweise im Umkreis von 25 km um deinen Fund (GBIF)</p>` : ""}
+      ${d.native?.length ? `<p><b>Heimisch:</b> ${d.native.map(r => `<span class="chip">${esc(r)}</span>`).join("")}</p>` : ""}
+      ${d.introduced?.length ? `<p><b>Eingeführt:</b> ${d.introduced.map(r => `<span class="chip off">${esc(r)}</span>`).join("")}</p>` : ""}
+      ${d.top_countries?.length ? `<p><b>Meiste Nachweise</b></p><div class="hbars">${d.top_countries.map(c => `<div><span>${esc(country(c.country))}</span><i style="width:${Math.max(2, (c.records || 0) / max * 100)}%"></i><small>${(c.records || 0).toLocaleString("de-DE")}</small></div>`).join("")}</div>` : ""}
+      <p class="muted">${esc(d.note)}</p>`);
+  });
+  card("lookalikes", name, f).then(l => {
+    if (l.error) return fill("s-looks", fail(l));
+    if (!l.lookalikes?.length) return fill("s-looks", `<p class="muted">Keine bekannten Verwechslungen.</p>`);
+    fill("s-looks", `<div class="scroller">${l.lookalikes.map(x => `<div class="look">
+        ${x.photo ? `<img src="${esc(x.photo.square || x.photo.url)}" alt="" loading="lazy">` : `<div class="noimg">🌱</div>`}
+        <b>${esc(x.common_name || x.scientific_name)}</b><i>${esc(x.scientific_name)}</i>
+        <button class="small secondary" data-diff="${esc(x.common_name || x.scientific_name)}">Unterschied?</button></div>`).join("")}</div>
+      <p class="muted">${esc(l.source)}</p>`);
+    view.querySelectorAll("[data-diff]").forEach(b => b.onclick = () => askPrefill(`Wie unterscheide ich sie sicher von ${b.dataset.diff}?`));
+  });
+}
+
+function bars(label, h) {
+  if (!h) return "";
+  const vals = h.histogram?.length === 12 ? h.histogram : MONTHS.map((_, i) => (h.months || []).includes(i + 1) ? 1 : 0);
+  const max = Math.max(1, ...vals);
+  return `<p><b>${label}</b>${h.peak ? ` <span class="muted">· Höhepunkt ${esc(h.peak)}</span>` : ""}</p>
+    <div class="vbars">${vals.map((v, i) => `<div class="${(h.months || []).includes(i + 1) ? "on" : ""}"><i style="height:${Math.max(4, v / max * 100)}%"></i><small>${MONTHS[i]}</small></div>`).join("")}</div>`;
+}
+
+// ---------------------------------------------------------------- questions (the only AI part)
+function renderQA(f, name) {
+  const box = $("#qa"); if (!box || !name) return;
+  const sugg = ["Wie sicher ist die Bestimmung?", "Ist sie giftig oder essbar?", "Was ist das Besondere an ihr?"];
+  box.innerHTML = `<section class="card"><h2>💬 Frag Claude</h2>
+    ${(f.qa || []).map(q => `<div class="q">${esc(q.question)}</div><div class="a">${md(q.answer)}</div>`).join("")}
+    <div class="opts">${sugg.map(s => `<button class="secondary small" data-sugg="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    <div class="row ask"><input id="question" placeholder="Eigene Frage zu dieser Pflanze…" enterkeyhint="send"><button id="askBtn" aria-label="Fragen">➤</button></div>
+    <p class="muted">Nur hier wird KI benutzt.${f.saved ? " Antworten landen auf der Herbarium-Seite." : ""}</p></section>`;
+  box.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => askPrefill(b.dataset.sugg));
+  $("#askBtn").onclick = () => askNow();
+  $("#question").addEventListener("keydown", e => { if (e.key === "Enter") askNow(); });
+}
+function askPrefill(text) { const i = $("#question"); if (!i) return; i.value = text; i.scrollIntoView({ behavior: "smooth", block: "center" }); i.focus(); }
+async function askNow() {
+  const i = $("#question"), b = $("#askBtn"), q = i.value.trim(); if (!q) return;
+  b.disabled = true; i.disabled = true; b.textContent = "…";
+  try { state.find = await api(`/api/finds/${state.find.id}/ask`, { method: "POST", json: { question: q } }); renderQA(state.find, currentName(state.find)); $("#qa").scrollIntoView({ block: "end" }); }
+  catch (e) { alert(e.message); b.disabled = false; i.disabled = false; b.textContent = "➤"; }
 }
 
 // ---------------------------------------------------------------- finds list
 async function renderFinds() {
-  view.innerHTML = `<h1>💬 Meine Funde</h1><div id="list" class="muted">Lade…</div>`;
+  view.innerHTML = `<h1>📷 Meine Funde</h1><div id="list" class="muted">Lade…</div>`;
   const d = await api("/api/finds");
   $("#list").innerHTML = d.finds.length ? d.finds.map(f => `<a class="card row" style="text-decoration:none;color:inherit" href="#find/${f.id}">
-      ${f.photos?.[0] ? `<img src="${inboxUrl(f.photos[0])}" style="width:56px;height:56px;object-fit:cover;border-radius:12px">` : "🌱"}
-      <div><b>${esc(f.title || "Unbenannter Fund")}</b><div class="muted">${esc((f.updated_at || "").slice(0, 16).replace("T", " "))} · ${statusDe(f.status)}</div></div></a>`).join("")
+      ${f.photo ? `<img src="${uploadUrl(f.photo)}" style="width:56px;height:56px;object-fit:cover;border-radius:12px">` : "🌱"}
+      <div><b>${esc(f.common_name || f.title || "Unbestimmt")}</b>${f.title ? `<br><i class="muted">${esc(f.title)}</i>` : ""}
+      <div class="muted">${esc((f.created_at || "").slice(0, 16).replace("T", " "))} · ${(VERDICT[f.verdict] || ["❔"])[0]} ${f.saved ? "· 💾" : ""} ${f.questions ? `· 💬 ${f.questions}` : ""}</div></div></a>`).join("")
     : `<p class="muted">Noch keine Funde – ab nach draußen! 🌼</p>`;
 }
-function statusDe(s) { return { working: "⏳ in Arbeit", waiting: "❓ wartet auf dich", idle: "✓", error: "⚠️ Fehler" }[s] || s; }
 
 // ---------------------------------------------------------------- herbarium
 async function renderHerbarium() {
