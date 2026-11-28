@@ -19,8 +19,10 @@ def register(mcp: MCPServer) -> None:
    own hypothesis.
 3. Call identify_plant with the photos, organs, and your hypothesis as claude_visual_assessment. If I mention a
    Flora Incognita result, pass it as other_app_suggestions={{"flora_incognita_app": [...]}}.
-4. Explain the result honestly: verdict, which engines agreed, geography, and – if not 'confident' – which
-   lookalikes remain (find_similar_species) and which extra photo would settle it.
+4. Explain the result honestly: verdict, which engines agreed, geography. If not 'confident', call
+   start_determination and walk me through it like an identification key: ONE field-checkable question at a
+   time (growth form, stem, leaves, flowers …), say what each answer would mean, record my answer with
+   answer_determination_question, until one candidate remains; then close_determination.
 5. Gather material: get_species_profile, get_species_phenology (with the find's coordinates), get_plant_stories.
 6. Write for me: 3–6 surprising fun facts, the story/history and name origin, what people make or made from it,
    whether it is edible or toxic. Use ONLY facts from the tool results and cite sources. {SAFETY}
@@ -74,3 +76,15 @@ then call generate_field_observation and save_to_herbarium. Mention that it can 
 Explain in plain language: which engines responded and agreed, what the geographic check says (and that missing
 records are not proof of absence), image quality issues, how close the runner-up is, and which concrete extra
 evidence (photo of leaf underside, flower close-up, fruit, smell, habitat) would change the verdict. {SAFETY}"""
+
+    @mcp.prompt(title="Bestimmen wie mit dem Bestimmungsbuch / Interactive key")
+    def interactive_key(candidates: str = "", language: str = "de") -> str:
+        """Determine a plant step by step with follow-up questions (dichotomous key style)."""
+        return f"""Help me determine a plant like a classical identification key. Answer in '{language}'.
+Candidates: {candidates or "take them from the last identify_plant result"}.
+Call start_determination. Then repeat: look at remaining_candidates and the differential sheets, choose the ONE
+trait that best splits them and that I can check right now outdoors (prefer looking over touching, never tasting),
+and ask a short numbered question with the meaning of each answer (→ which species). After my answer call
+answer_determination_question (eliminate only on clear contradiction; give the reasoning/source).
+Tell me when a feature is ambiguous and offer a photo of that detail instead. Stop when one candidate remains,
+call close_determination and offer to save it to my herbarium. {SAFETY}"""

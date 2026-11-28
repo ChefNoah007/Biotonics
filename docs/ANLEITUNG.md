@@ -21,7 +21,11 @@ Fotos, Fun Facts, Geschichte, Verwendung, „essbar oder giftig?", deinen Fundor
      welche Doppelgänger es gibt,
    - erzählt dir **Fun Facts, Geschichte, Namensherkunft, Verwendung und ob sie essbar/giftig ist** – mit Quellen,
    - legt die Seite in `herbarium/entries/<art>/README.md` an und aktualisiert `herbarium/INDEX.md`.
-5. **Fragen stellen** – *„Kann man daraus Tee machen?"* – gute Fragen + Antworten landen auf der Artseite.
+5. **Rückfragen wie im Bestimmungsbuch** – ist die Bestimmung nicht sicher, stellt Claude dir Fragen, die du
+   direkt an der Pflanze prüfen kannst: *„Kriechen die Triebe am Boden und wurzeln an den Knoten? → ja: Weißklee,
+   nein: Rotklee"*. Eine Frage nach der anderen, bis nur noch eine Art übrig ist. Eine angefangene Bestimmung
+   kannst du später fortsetzen.
+6. **Fragen stellen** – *„Kann man daraus Tee machen?"* – gute Fragen + Antworten landen auf der Artseite.
 
 Findest du dieselbe Art wieder, kommt einfach ein weiterer **Fund** mit Datum und Ort dazu. Im Index siehst du
 Statistiken, Meilensteine (🏆 5, 10, 25 … Arten) und welche deiner Arten **gerade blühen**.

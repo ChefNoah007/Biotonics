@@ -96,14 +96,19 @@ class GBIFProvider(BaseProvider):
         data = await self.occurrence_search(
             taxonKey=taxon_key, limit=0, facet="country", **{"country.facetLimit": limit}, occurrenceStatus="PRESENT"
         )
-        facets = data.get("facets") or []
-        return facets[0].get("counts", []) if facets else []
+        return _facet(data, "COUNTRY")
 
     async def month_facets(self, taxon_key: int, **filters: Any) -> list[dict[str, Any]]:
         data = await self.occurrence_search(taxonKey=taxon_key, limit=0, facet="month", **filters)
-        facets = data.get("facets") or []
-        return facets[0].get("counts", []) if facets else []
+        return _facet(data, "MONTH")
 
     @staticmethod
     def species_url(key: int | None) -> str | None:
         return f"https://www.gbif.org/species/{key}" if key else None
+
+
+def _facet(data: dict[str, Any], field: str) -> list[dict[str, Any]]:
+    for facet in data.get("facets") or []:
+        if str(facet.get("field", "")).upper() == field:
+            return facet.get("counts", [])
+    return []

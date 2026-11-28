@@ -35,6 +35,12 @@ EXPECTED_TOOLS = {
     "get_herbarium_entry",
     "herbarium_overview",
     "provider_status",
+    "start_determination",
+    "answer_determination_question",
+    "add_determination_candidate",
+    "close_determination",
+    "get_determination",
+    "field_trait_catalogue",
 }
 
 
@@ -69,6 +75,7 @@ async def test_tools_resources_prompts_registered(server):
         "species_research",
         "field_observation",
         "uncertainty_assessment",
+        "interactive_key",
     } == prompts
 
 

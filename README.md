@@ -26,6 +26,9 @@ herbarium as a beautiful species page with your photos and your questions.
 - **Species profiles with provenance** – every field carries its source and URL; missing data is listed.
 - **Stories** – history, folklore, etymology, culinary/medicinal uses and toxicity (Wikipedia, CC BY-SA) as raw
   material for fun facts – with a hard rule never to declare a wild plant safe to eat.
+- **Interactive determination ("Bestimmungsschlüssel")** – when a result isn't confident, Claude asks
+  field-checkable follow-up questions one at a time (creeping or upright? square stem? leaf markings?),
+  grounded in sourced differential sheets and a trait catalogue, until one candidate remains.
 - **Lookalikes** – species most often confused with yours (iNaturalist community data) + congeners nearby.
 - **Phenology** – flowering & fruiting months from annotated observations, locally if coordinates are given.
 - **Research** – literature (OpenAlex, Crossref, Biodiversity Heritage Library), herbarium specimens (GBIF),
@@ -40,7 +43,7 @@ herbarium as a beautiful species page with your photos and your questions.
 
 ```mermaid
 flowchart LR
-    C[Claude Desktop / Claude Code] -- MCP stdio/HTTP --> S[server.py<br/>29 tools · 7 resources · 7 prompts]
+    C[Claude Desktop / Claude Code] -- MCP stdio/HTTP --> S[server.py<br/>35 tools · 7 resources · 8 prompts]
     S --> T[tools/*]
     T --> O[core/orchestrator<br/>multi-engine identification]
     T --> SP[services/species<br/>profiles · distribution · phenology · stories]
@@ -176,6 +179,7 @@ uv run botanical-mcp --transport streamable-http --port 8000   # HTTP at http://
 | | `lookup_place` | geocode / reverse-geocode (OSM) |
 | | `generate_field_observation` | Darwin Core record |
 | Herbarium | `herbarium_inbox`, `save_to_herbarium`, `herbarium_add_question`, `herbarium_add_note`, `herbarium_update_entry`, `get_herbarium_entry`, `herbarium_overview` | your collection |
+| Determination | `start_determination`, `answer_determination_question`, `add_determination_candidate`, `close_determination`, `get_determination`, `field_trait_catalogue` | step-by-step key with follow-up questions |
 | System | `provider_status` | configured sources, licences, health |
 
 *Mapping to the original spec:* `identify_plant_multi_engine` and `identify_from_multiple_images` are

@@ -199,6 +199,11 @@ class IdentificationOrchestrator:
         )[:max_candidates]
         overall = ranked[0].verdict if ranked else Verdict.UNCERTAIN
         summary = self._summary(ranked, runs)
+        if ranked and overall != Verdict.CONFIDENT:
+            warnings.append(
+                "Not confident yet: start an interactive determination with start_determination (candidates from "
+                "this result) and ask the user field-checkable questions to separate the remaining candidates."
+            )
         return IdentificationResult(
             request_id=uuid.uuid4().hex[:12],
             images=[i.metadata for i in images],

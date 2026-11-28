@@ -22,6 +22,7 @@ from botanical_mcp.services.image_processing import (
     prepare_image,
     read_image_file,
 )
+from botanical_mcp.services.keying import KeyingService
 from botanical_mcp.services.species import SpeciesService
 from botanical_mcp.services.url_safety import fetch_image_bytes
 
@@ -47,6 +48,7 @@ class BotanicalApp:
         self.orchestrator = IdentificationOrchestrator(self.providers, self.normalizer, self.settings)
         self.species = SpeciesService(self.providers, self.normalizer, self.settings)
         self.herbarium = Herbarium(self.settings)
+        self.keying = KeyingService(self.species, self.settings.herbarium_dir / "sessions")
 
     async def aclose(self) -> None:
         await self.http.aclose()

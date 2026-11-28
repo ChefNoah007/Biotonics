@@ -19,8 +19,9 @@ uv run botanical-cli call <tool_name> '<json arguments>'
 3. Form your own visual hypothesis, then `identify_plant` with `image_paths`, `organs`, your
    `claude_visual_assessment`, and – if the user mentions it – the Flora Incognita result as
    `other_app_suggestions={"flora_incognita_app": [...]}`.
-4. Be honest about the verdict. If not `confident`, name lookalikes (`find_similar_species`) and which photo
-   would settle it.
+4. Be honest about the verdict. If not `confident`, run an **interactive determination** like a
+   Bestimmungsbuch: `start_determination` → ask ONE field-checkable question at a time (growth form, stem,
+   leaves, flowers …) with what each answer means → `answer_determination_question` → … → `close_determination`.
 5. `get_species_profile` (language "de", coordinates of the find), `get_species_phenology`, `get_plant_stories`.
 6. Write in German: 3–6 surprising **fun facts**, **history/culture & name origin**, **uses** (what people make
    from it), **edible/toxic** with a safety warning. Only facts from tool results; cite sources.

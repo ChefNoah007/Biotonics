@@ -1,0 +1,67 @@
+# Field-checkable traits, organised like the questions of a classical dichotomous key.
+# Used to phrase follow-up questions that a person standing next to the plant can answer.
+# Each trait lists the usual answer options. "safety" marks traits that need care.
+groups:
+  habit:
+    label: {de: Wuchsform, en: Growth form}
+    traits:
+      growth_form: {de: "Wie wächst die Pflanze? Kriechend am Boden, niederliegend mit aufsteigenden Spitzen, aufrecht, kletternd/rankend, Polster/Rosette?",
+                    en: "How does the plant grow: creeping, decumbent, upright, climbing, cushion/rosette?"}
+      rooting_nodes: {de: "Bilden die kriechenden Triebe an den Knoten Wurzeln (Ausläufer)?",
+                      en: "Do creeping stems root at the nodes (stolons)?"}
+      height: {de: "Wie hoch ist die Pflanze ungefähr (cm)?", en: "Approximate height (cm)?"}
+      woody: {de: "Ist der Stängel krautig oder verholzt?", en: "Is the stem herbaceous or woody?"}
+  stem:
+    label: {de: Stängel, en: Stem}
+    traits:
+      cross_section: {de: "Ist der Stängel rund, vierkantig (über die Finger rollen!), dreikantig oder geflügelt?",
+                      en: "Is the stem round, square (roll it between your fingers), triangular or winged?"}
+      hollow: {de: "Ist der Stängel hohl oder markig gefüllt?", en: "Is the stem hollow or solid?"}
+      hairs: {de: "Ist der Stängel kahl, behaart (abstehend/anliegend), drüsig-klebrig oder stachelig?",
+              en: "Is the stem hairless, hairy (spreading/appressed), glandular-sticky or prickly?"}
+      latex: {de: "Tritt beim Abknicken weißer Milchsaft aus? (Nicht auf die Haut/Augen bringen.)",
+              en: "Does white latex appear when a leaf/stem is broken? (Keep away from skin/eyes.)", safety: true}
+  leaves:
+    label: {de: Blätter, en: Leaves}
+    traits:
+      arrangement: {de: "Wie stehen die Blätter: wechselständig, gegenständig, quirlig oder nur als Grundrosette?",
+                    en: "Leaf arrangement: alternate, opposite, whorled or basal rosette only?"}
+      compound: {de: "Ist das Blatt einfach oder zusammengesetzt (z. B. dreizählig, gefiedert, gefingert)? Wie viele Teilblättchen?",
+                 en: "Simple or compound leaf (trifoliate, pinnate, palmate)? How many leaflets?"}
+      shape: {de: "Blattform: rund, eiförmig, lanzettlich, linealisch, herzförmig, gelappt?",
+              en: "Leaf shape: round, ovate, lanceolate, linear, cordate, lobed?"}
+      margin: {de: "Blattrand: glatt, gesägt, gezähnt, gekerbt, gewellt?", en: "Leaf margin: entire, serrate, dentate, crenate, wavy?"}
+      tip: {de: "Hat das Blatt/Teilblättchen an der Spitze eine kleine Stachelspitze oder Einkerbung?",
+            en: "Does the leaf(let) tip have a tiny point (mucro) or a notch?"}
+      markings: {de: "Gibt es Zeichnungen auf dem Blatt, z. B. eine helle oder dunkle V-förmige Binde?",
+                 en: "Any markings on the leaf, e.g. a pale or dark V-shaped band?"}
+      stipules: {de: "Gibt es Nebenblätter am Blattstielgrund? Wie sehen sie aus (spitz, breit, häutig)?",
+                 en: "Are there stipules at the base of the leaf stalk? What do they look like?"}
+      underside: {de: "Ist die Blattunterseite anders gefärbt oder anders behaart als die Oberseite?",
+                  en: "Is the underside a different colour or hairiness than the upper side?"}
+      smell: {de: "Riecht ein zerriebenes Blatt (z. B. nach Knoblauch, Minze, unangenehm)? Nur bei Pflanzen, die nicht als giftig gelten, und danach Hände waschen.",
+              en: "Does a crushed leaf smell (garlic, mint, unpleasant)? Only if not suspected toxic; wash hands afterwards.", safety: true}
+  flowers:
+    label: {de: Blüten, en: Flowers}
+    traits:
+      colour: {de: "Welche Farbe haben die Blüten (auch: verändern sie sich beim Verblühen)?", en: "Flower colour (does it change with age)?"}
+      symmetry: {de: "Sind die Blüten radiär (sternförmig) oder zygomorph (Lippen-/Schmetterlingsblüte)?",
+                 en: "Are flowers radial (star-like) or bilateral (lipped/pea-like)?"}
+      petal_count: {de: "Wie viele Kronblätter? Frei oder verwachsen?", en: "How many petals? Free or fused?"}
+      inflorescence: {de: "Blütenstand: Einzelblüte, Köpfchen, Dolde, Traube, Ähre, Rispe? Gestielt oder sitzend direkt über den Blättern?",
+                      en: "Inflorescence: solitary, head, umbel, raceme, spike, panicle? Stalked or sitting right above leaves?"}
+      size: {de: "Wie groß ist eine Einzelblüte bzw. ein Blütenköpfchen (mm/cm)?", en: "Size of a single flower or flower head?"}
+      spur: {de: "Haben die Blüten einen Sporn oder auffällige Nektarmale?", en: "Do flowers have a spur or nectar guides?"}
+  fruits:
+    label: {de: Früchte, en: Fruits}
+    traits:
+      type: {de: "Welche Früchte siehst du: Beere, Kapsel, Hülse, Nüsschen, Schote, geflügelt? (Nicht probieren!)",
+             en: "What fruits: berry, capsule, pod/legume, nutlet, silique, winged? (Do not taste!)", safety: true}
+      shape_colour: {de: "Form und Farbe der Früchte?", en: "Fruit shape and colour?"}
+  site:
+    label: {de: Standort, en: Habitat}
+    traits:
+      habitat: {de: "Wo wächst sie: Rasen, Wiese, Wegrand, Wald, Ufer, Mauer, Acker, Garten (evtl. gepflanzt)?",
+                en: "Habitat: lawn, meadow, roadside, forest, waterside, wall, field, garden (possibly planted)?"}
+      soil: {de: "Boden eher feucht/nass, trocken, sandig, kalkig, nährstoffreich?", en: "Soil: wet, dry, sandy, chalky, nutrient-rich?"}
+      light: {de: "Sonnig, halbschattig oder schattig?", en: "Sunny, part shade or shade?"}

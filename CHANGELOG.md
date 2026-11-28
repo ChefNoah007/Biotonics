@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here (Keep a Changelog, SemVer).
 
+## [Unreleased]
+### Added
+- Interactive determination sessions (dichotomous-key style follow-up questions) with a field trait
+  catalogue, sourced differential sheets per candidate and persisted sessions; `interactive_key` prompt.
+### Fixed
+- GBIF facets are parsed by field name.
+
 ## [0.1.0] – 2026-11-28
 ### Added
 - MCP server (official Python SDK 2.x, stdio and streamable-HTTP) with 29 tools, 7 resources and 7 prompts.
