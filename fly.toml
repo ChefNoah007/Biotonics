@@ -1,0 +1,25 @@
+# Fly.io deployment for the mobile app. See docs/APP.md.
+app = "mein-herbarium"          # change to a unique name
+primary_region = "fra"          # Frankfurt
+
+[build]
+  dockerfile = "deploy/Dockerfile.app"
+
+[env]
+  BOTANICAL_LANGUAGE = "de"
+  HERBARIUM_GIT_BRANCH = "main"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"   # sleeps when unused → costs almost nothing
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[mounts]]
+  source = "herbarium_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

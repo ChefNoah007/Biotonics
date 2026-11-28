@@ -40,6 +40,11 @@ Statistiken, Meilensteine (🏆 5, 10, 25 … Arten) und welche deiner Arten **g
 - „Die Bestimmung war falsch, es ist *Leucanthemum ircutianum*." (Eintrag wird umbenannt)
 - „Markiere das Gänseblümchen als bestätigt."
 
+## Unterwegs: die Handy-App
+
+Siehe [APP.md](APP.md): Web-App für den Homescreen mit großem Kamera-Button, Rückfragen per Antwort-Buttons und
+automatischem Speichern in dein privates Repo.
+
 ## Einrichtung
 
 1. `uv venv && uv pip install -e ".[dev]"`

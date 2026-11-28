@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6b3a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Herbarium">
+  <title>Herbarium</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <main id="view"></main>
+  <nav id="tabs" hidden>
+    <button data-tab="home" class="active"><span>📷</span>Bestimmen</button>
+    <button data-tab="finds"><span>💬</span>Funde</button>
+    <button data-tab="herbarium"><span>🌿</span>Herbarium</button>
+  </nav>
+  <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+  <input id="gallery" type="file" accept="image/*" multiple hidden>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

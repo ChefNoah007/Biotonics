@@ -4,6 +4,9 @@ All notable changes to this project are documented here (Keep a Changelog, SemVe
 
 ## [Unreleased]
 ### Added
+- Mobile web app (PWA): camera-first home screen, chat with answer buttons and detail-photo requests,
+  herbarium browser; FastAPI backend with a server-side Claude agent (Messages API, in-process tools,
+  `ask_user` pause/resume), password login, GitHub sync of the herbarium, Fly.io deployment.
 - Interactive determination sessions (dichotomous-key style follow-up questions) with a field trait
   catalogue, sourced differential sheets per candidate and persisted sessions; `interactive_key` prompt.
 ### Fixed

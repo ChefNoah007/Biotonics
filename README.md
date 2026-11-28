@@ -8,7 +8,7 @@ taxonomic authorities, tests whether the species is plausible where you found it
 is, tells you its story (history, name origin, uses, edible or toxic?) with sources – and files it in your
 herbarium as a beautiful species page with your photos and your questions.
 
-> 🇩🇪 **Deutsche Kurzanleitung:** [docs/ANLEITUNG.md](docs/ANLEITUNG.md)
+> 🇩🇪 **Deutsche Kurzanleitung:** [docs/ANLEITUNG.md](docs/ANLEITUNG.md) · 📱 **Handy-App:** [docs/APP.md](docs/APP.md)
 
 ---
 
@@ -35,6 +35,9 @@ herbarium as a beautiful species page with your photos and your questions.
   Darwin Core field records, Markdown reports.
 - **Personal herbarium** – photos, species pages, finds with date/place, Q&A log, statistics, milestones and
   "in bloom now" – plain files that live in git and render on GitHub.
+- **Mobile app (PWA)** – open it and you're at a big camera button: photo → multi-engine identification →
+  follow-up questions with answer buttons → stories → herbarium page, synced to your (private) GitHub repo.
+  A server-side Claude agent uses the same tools in-process. See [docs/APP.md](docs/APP.md).
 - **Production basics** – async/concurrent, retries with backoff, per-host timeouts & concurrency, SQLite cache,
   request de-duplication, structured logs, SSRF protection, privacy-preserving image handling, Docker, CI, and
   an offline test suite (no API keys needed).
