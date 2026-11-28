@@ -224,7 +224,7 @@ function keyBox(f, cands, name, doubtful) {
 function wireKey(f) {
   view.querySelectorAll("[data-ref]").forEach(async el => {
     const o = await card("overview", el.dataset.ref, f);
-    if (o.photo) el.innerHTML = `<img src="${esc(o.photo.square || o.photo.url)}" alt="" loading="lazy">`;
+    if (o.photo) el.innerHTML = `<img src="${esc(o.photo.url || o.photo.square)}" alt="" loading="lazy">`;
     const label = el.parentElement.querySelector("[data-label]");
     if (label && o.common_names?.[0] && label.textContent === el.dataset.ref) label.textContent = o.common_names[0];
   });
@@ -301,7 +301,7 @@ function renderSpecies(f, name) {
     if (l.error) return fill("s-looks", fail(l));
     if (!l.lookalikes?.length) return fill("s-looks", `<p class="muted">Keine bekannten Verwechslungen.</p>`);
     fill("s-looks", `<div class="scroller">${l.lookalikes.map(x => `<div class="look">
-        ${x.photo ? `<img src="${esc(x.photo.square || x.photo.url)}" alt="" loading="lazy">` : `<div class="noimg">🌱</div>`}
+        ${x.photo ? `<img src="${esc(x.photo.url || x.photo.square)}" alt="" loading="lazy">` : `<div class="noimg">🌱</div>`}
         <b>${esc(x.common_name || x.scientific_name)}</b><i>${esc(x.scientific_name)}</i>
         <button class="small secondary" data-diff="${esc(x.common_name || x.scientific_name)}">Unterschied?</button></div>`).join("")}</div>
       <p class="muted">${esc(l.source)}</p>`);
