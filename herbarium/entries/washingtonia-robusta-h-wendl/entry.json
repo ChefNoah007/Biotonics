@@ -1,0 +1,98 @@
+{
+  "slug": "washingtonia-robusta-h-wendl",
+  "scientific_name": "Washingtonia robusta",
+  "accepted_name": "Washingtonia robusta H.Wendl.",
+  "common_names": {
+    "de": [
+      "Mexikanische Washingtonpalme"
+    ],
+    "en": [
+      "Mexican fan palm",
+      "Mexican washingtonia",
+      "skyduster"
+    ],
+    "es": [
+      "palma colorado",
+      "abanico",
+      "palma real"
+    ]
+  },
+  "family": "Arecaceae",
+  "genus": "Washingtonia",
+  "gbif_key": 5294595,
+  "status": "probable",
+  "native_range": "Endemisch in Mexiko: südliche Baja California und ein kleines Gebiet in Sonora (Bäche, Arroyos, Quellen); im Mittelmeerraum, im Süden der USA und im Nahen Osten eingebürgert.",
+  "flowering_months": [],
+  "story": {
+    "fun_facts": [
+      "1883 von Hermann Wendland beschrieben; POWO und WFO führen sie heute als Washingtonia filifera var. robusta.",
+      "Trotz ihres winzigen natürlichen Areals ist sie eine der weltweit am häufigsten kultivierten subtropischen Palmen.",
+      "Sie kann vermutlich über 500 Jahre alt werden.",
+      "Englischer Spitzname: Skyduster, weil sie bis 25 m (selten 30 m) hoch wird.",
+      "Das Schneiden hoher Palmen ist so gefährlich, dass das kalifornische Gesundheitsministerium dafür eigene Schulungsmaterialien herausgegeben hat."
+    ],
+    "history": null,
+    "etymology": "Spanische Volksnamen: abanico, palma colorado, palma real, palma blanca, palma negra; auf Seri: Zamij ctam. Das Epitheton robusta bedeutet „kräftig“.",
+    "uses": "Weit verbreitete Zierpalme in den Subtropen, besonders häufig in Südkalifornien, Südtexas, Phoenix und Tucson. Frosthart nur bis etwa −8 °C (USDA-Zonen 9b–11), braucht volle Sonne. Hybriden mit W. filifera (W. × filibusta) sind in Kultur häufig.",
+    "edibility": "Die blauschwarzen Steinfrüchte (6–8 mm) gelten laut Wikipedia als essbar, haben aber wenig Fruchtfleisch. Zur Toxizität gibt es keine Quelle, was nicht bedeutet, dass die Pflanze ungiftig ist. Nichts verzehren, was nur über eine App bestimmt wurde. Die Blattstiele haben scharfe Zähne.",
+    "ecology": "Wächst in der Heimat in Palmenoasen mit Brahea brandegeei und Sabal uresana. Der Rock aus toten Blättern bietet Wespen, Ratten, Mäusen, Skorpionen, Vögeln und Spinnen Lebensraum.",
+    "description": "Costapalmate Fächerblätter, glänzend hell- bis dunkelgrün; Stielbasen rötlich-braun gestreift, Blattstiele mit kräftigen rotbraunen Hakenstacheln. Abgrenzung zu W. filifera: diese hat graublau-grüne Blätter, überwiegend grüne Stielbasen und kleinere, stumpfe Zähne, nie einen rotbraunen Fleck. W. robusta hat weniger Fäden (bei Jungpflanzen aber reichlich) und einen schlankeren, höheren Stamm. Die Hybride W. × filibusta ist intermediär."
+  },
+  "sightings": [
+    {
+      "id": "s1",
+      "date": "2026-11-28",
+      "place": null,
+      "country": "Spanien",
+      "latitude": 37.399,
+      "longitude": -1.598,
+      "habitat_note": "Jungpflanze, gepflanzt in Straßenbeet mit Kiesabdeckung, sonnig",
+      "photos": [
+        "photos/2026-11-28_01.jpg",
+        "photos/2026-11-28_02.jpg"
+      ],
+      "identification": {
+        "verdict": "probable",
+        "evidence_score": 0.78,
+        "engines": [
+          "plantnet",
+          "claude_visual"
+        ],
+        "summary": "Pl@ntNet: Gattung Washingtonia (Top-Treffer W. filifera, 0,61). Bestimmungsschlüssel: Stielbasen rotbraun gestreift, kräftige rotbraune Hakenzähne, glänzend grüne Blätter → W. robusta; W. filifera ausgeschlossen. Hybride W. × filibusta bei der Jungpflanze nicht sicher auszuschließen."
+      },
+      "note": "Jungpflanze mit vielen Fäden. Bei Gelegenheit am erwachsenen Baum prüfen (Stammform, Blütenstand), um die Hybride auszuschließen."
+    }
+  ],
+  "questions": [],
+  "notes": [],
+  "sources": [
+    {
+      "title": "Wikipedia (de): Mexikanische Washingtonpalme",
+      "url": "https://de.wikipedia.org/wiki/Mexikanische_Washingtonpalme"
+    },
+    {
+      "title": "Wikipedia (en): Washingtonia filifera var. robusta",
+      "url": "https://en.wikipedia.org/wiki/Washingtonia_filifera_var._robusta"
+    },
+    {
+      "title": "Wikipedia (en): Washingtonia filifera",
+      "url": "https://en.wikipedia.org/wiki/Washingtonia_filifera"
+    },
+    {
+      "title": "GBIF",
+      "url": "https://www.gbif.org/species/5294595"
+    },
+    {
+      "title": "World Flora Online",
+      "url": "https://list.worldfloraonline.org/wfo-0000333916"
+    }
+  ],
+  "tags": [
+    "Palme",
+    "Spanien",
+    "Straßenbaum",
+    "kultiviert"
+  ],
+  "created_at": "2026-11-28T09:27:07+00:00",
+  "updated_at": "2026-11-28T09:27:08+00:00"
+}

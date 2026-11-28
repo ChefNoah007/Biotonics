@@ -1,0 +1,59 @@
+{
+  "id": "c69bdd3698",
+  "created_at": "2026-11-28T09:23:28+00:00",
+  "updated_at": "2026-11-28T09:24:23+00:00",
+  "status": "resolved",
+  "language": "de",
+  "photos": [
+    "app0461cc_20261128-092314_1.jpg"
+  ],
+  "latitude": 37.39871,
+  "longitude": -1.59759,
+  "observations": {
+    "growth_form": "junge Fächerpalme, Stamm mit Blattbasen",
+    "leaf": "costapalmat, Fäden an Segmenträndern",
+    "petiole": "orangebraune Hakenstacheln",
+    "petiole_colour": "Foto: Stielbasen grün mit kräftigen rotbraunen bis dunkelbraunen Längsstreifen und braunen Rändern; große, kräftige orange-braune Hakenzähne über die ganze Stiellänge."
+  },
+  "candidates": [
+    {
+      "name": "Washingtonia filifera",
+      "accepted_name": null,
+      "status": "eliminated",
+      "reason": "Welche Farbe haben die Blattstielbasen am Stamm? → Foto: Stielbasen grün mit kräftigen rotbraunen bis dunkelbraunen Längsstreifen und braunen Rändern; große, kräftige orange-braune Hakenzähne über die ganze Stiellänge. (Wikipedia (de/en): W. filifera hat überwiegend grüne Stielbasen und relativ kleine, stumpfe Zähne, nie einen rötlich-braunen Fleck; W. robusta hat rötlich-braune Stielbasen und stets rötlich-braune, scharfe Stacheln. Der Hybride W. × filibusta ist intermediär und bleibt möglich.)",
+      "evidence_score": null
+    },
+    {
+      "name": "Washingtonia robusta",
+      "accepted_name": null,
+      "status": "favoured",
+      "reason": null,
+      "evidence_score": null
+    },
+    {
+      "name": "Washingtonia × filibusta",
+      "accepted_name": null,
+      "status": "favoured",
+      "reason": null,
+      "evidence_score": null
+    }
+  ],
+  "steps": [
+    {
+      "asked_at": "2026-11-28T09:24:15+00:00",
+      "question": "Welche Farbe haben die Blattstielbasen am Stamm?",
+      "trait": "petiole_colour",
+      "answer": "Foto: Stielbasen grün mit kräftigen rotbraunen bis dunkelbraunen Längsstreifen und braunen Rändern; große, kräftige orange-braune Hakenzähne über die ganze Stiellänge.",
+      "eliminated": [
+        "Washingtonia filifera"
+      ],
+      "favoured": [
+        "Washingtonia robusta",
+        "Washingtonia × filibusta"
+      ],
+      "reasoning": "Wikipedia (de/en): W. filifera hat überwiegend grüne Stielbasen und relativ kleine, stumpfe Zähne, nie einen rötlich-braunen Fleck; W. robusta hat rötlich-braune Stielbasen und stets rötlich-braune, scharfe Stacheln. Der Hybride W. × filibusta ist intermediär und bleibt möglich."
+    }
+  ],
+  "result": "Washingtonia robusta",
+  "result_note": "Rotbraun gestreifte Stielbasen, kräftige rotbraune Hakenzähne, glänzend hellgrüne (nicht graugrüne) Blätter → W. robusta. W. filifera ausgeschlossen. Hybride W. × filibusta an einer Jungpflanze nicht sicher auszuschließen (Fäden reichlich, aber bei jungen robusta normal)."
+}
