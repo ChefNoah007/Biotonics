@@ -98,8 +98,8 @@ result to `identify_plant(other_app_suggestions=…)` or `compare_identification
 Requires Python ≥ 3.12. With [uv](https://docs.astral.sh/uv/) (recommended):
 
 ```bash
-git clone https://github.com/<you>/world-botanical-intelligence-mcp.git
-cd world-botanical-intelligence-mcp
+git clone https://github.com/ChefNoah007/Biotonics.git
+cd Biotonics
 uv venv && uv pip install -e ".[dev]"
 cp .env.example .env        # add the API keys you have
 uv run botanical-cli health # check which sources respond

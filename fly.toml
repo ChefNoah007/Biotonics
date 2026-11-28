@@ -1,5 +1,5 @@
 # Fly.io deployment for the mobile app. See docs/APP.md.
-app = "mein-herbarium"          # change to a unique name
+app = "biotonics-herbarium"     # must be unique on Fly.io – change if taken
 primary_region = "fra"          # Frankfurt
 
 [build]

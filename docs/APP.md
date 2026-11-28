@@ -41,7 +41,7 @@ fly volumes create herbarium_data --size 1 --region fra
 fly secrets set \
   ANTHROPIC_API_KEY=sk-ant-... \
   APP_PASSWORD='dein-app-passwort' \
-  HERBARIUM_GIT_URL=https://github.com/<dein-name>/world-botanical-intelligence-mcp.git \
+  HERBARIUM_GIT_URL=https://github.com/ChefNoah007/Biotonics.git \
   GITHUB_TOKEN=github_pat_... \
   PLANTNET_API_KEY=...
 
