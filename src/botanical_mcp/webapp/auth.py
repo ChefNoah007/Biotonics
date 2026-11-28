@@ -43,13 +43,15 @@ class Auth:
         if not token or "." not in token:
             return False
         try:
-            p64, s64 = token.rsplit(".", 1)
+            p64 = token.rsplit(".", 1)[0]
             payload = base64.urlsafe_b64decode(p64.encode()).decode()
-            sig = base64.urlsafe_b64decode(s64.encode())
         except (ValueError, UnicodeDecodeError):
             return False
+        # Compare the exact encoded strings: base64 decoding is lenient (it ignores data after the padding),
+        # so comparing decoded bytes would accept tampered tokens such as `token + "x"`.
         expected = hmac.new(self.secret, payload.encode(), hashlib.sha256).digest()
-        if not hmac.compare_digest(sig, expected):
+        expected_token = base64.urlsafe_b64encode(payload.encode()).decode() + "." + base64.urlsafe_b64encode(expected).decode()
+        if not hmac.compare_digest(token.encode(), expected_token.encode()):
             return False
         try:
             return int(payload.split(".", 1)[0]) > time.time()
