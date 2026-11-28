@@ -54,6 +54,15 @@ fly deploy
 
 Danach ist die App unter `https://<app-name>.fly.dev` erreichbar.
 
+## Updates automatisch einspielen (einmalig einrichten)
+
+Neuer App-Code auf `main` wird von GitHub Actions getestet und automatisch auf Fly.io eingespielt
+(`.github/workflows/deploy.yml`). Neue Funde im Herbarium lösen keinen Deploy aus.
+
+1. fly.io → App → **Tokens** → **Create deploy token** (lange Laufzeit wählen) → kopieren.
+2. GitHub-Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   Name `FLY_API_TOKEN`, Wert = der Token.
+
 ## Aufs Handy
 
 - **iPhone (Safari):** Adresse öffnen → Teilen-Symbol → *Zum Home-Bildschirm*.
