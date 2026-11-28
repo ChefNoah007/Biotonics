@@ -157,6 +157,10 @@ def test_auth_tokens():
     a = Auth("pw", secret="s")
     t = a.issue()
     assert a.verify(t) and not a.verify(t + "x") and not a.verify(None)
+    for _ in range(200):  # random tokens: appended or swapped characters must never verify
+        t = a.issue()
+        assert a.verify(t)
+        assert not a.verify(t + "x") and not a.verify(t + "=") and not a.verify(t[:-1] + ("A" if t[-1] != "A" else "B"))
     assert Auth("pw", secret="other").verify(t) is False
     for _ in range(10):
         assert a.login("wrong") is None
